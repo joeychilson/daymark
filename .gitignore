@@ -1,0 +1,13 @@
+.DS_Store
+node_modules/
+dist/
+video/
+art/raw/
+.claude/worktrees/
+.env*
+**/.mise/config.local.toml
+**/.mise.local.toml
+**/mise.local.toml
+# A real journal never goes in git.
+data/
+*.sqlite*

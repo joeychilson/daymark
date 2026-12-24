@@ -1,0 +1,152 @@
+dialog{
+  --shelf:26px;
+  width:min(460px,calc(100% - 18px));max-width:100%;max-height:min(92dvh,910px);
+  padding:0 var(--shelf) 28px;border:0;border-radius:22px;
+  background:var(--shell);color:var(--ink);box-shadow:0 4px var(--shade-rim),0 22px 80px #0e0a0560;
+  overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--edge) transparent;
+  scroll-padding:90px 0 20px
+}
+dialog[open]{animation:open .18s cubic-bezier(.22,.76,.27,1)}
+dialog::backdrop{background:var(--dim,#14100e61);animation:appear .16s ease-out}
+@keyframes open{from{opacity:.3;translate:0 18px}to{opacity:1;translate:none}}
+.sheet-top,.option,.manage-row,.colors,.days,.segment,.adjust,.entry-stats{display:flex;align-items:center}
+.sheet-top{
+  gap:12px;position:sticky;top:0;z-index:2;padding:20px 0 6px;margin-bottom:16px;
+  background:var(--shell)
+}
+/* Long sheets fade out under their title. */
+.sheet-top:after{content:"";position:absolute;inset:100% 0 auto;height:14px;background:linear-gradient(var(--shell),transparent);pointer-events:none}
+.sheet-top h2{overflow-wrap:anywhere;outline:none;font-size:25px}
+.sheet-top .round{margin-left:auto}
+.top .round,.sheet-top .round,.adjust .round{
+  position:relative;color:var(--ink);border-radius:10px;background:var(--tint)
+}
+:is(.top,.sheet-top) .round{width:36px;height:36px}
+:is(.top,.sheet-top) .round:after{content:"";position:absolute;inset:-4px}
+dialog .calendar{margin:-12px auto 12px;max-width:355px}
+dialog .garden-hint{font-size:14px;margin:17px auto 21px;text-align:center;max-width:330px;text-wrap:balance}
+dialog .month-title{margin-bottom:6px}
+dialog .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+dialog .primary.wide,.gate form .primary{margin-top:22px;min-height:48px;font-size:16px}
+dialog .hint{margin-top:9px;font-size:14px;line-height:1.4}
+.option,.manage-row{width:100%;min-height:52px;text-align:left;font-size:16px;overflow-wrap:anywhere;letter-spacing:-.4px}
+/* A key in the color of its activity. */
+p+.option{margin-top:12px}
+.option{
+  justify-content:flex-start;gap:12px;margin-bottom:11px;padding:6px 14px 6px 10px;border-radius:10px;font-weight:700;color:#201e1a;
+  background:var(--plastic);box-shadow:0 3px color-mix(in srgb,var(--plastic),#191409 42%)
+}
+.option>svg:last-child,.manage-row>.text-action{margin-left:auto}
+.option:active:not(:disabled){translate:0 3px;transform:none;box-shadow:none}
+/* Always five rows tall, so the sheet stays put while someone types. */
+#cities{display:grid;grid-auto-rows:50px;height:258px;margin-top:12px;padding:4px;border-radius:11px;background:var(--tint)}
+#cities button{justify-content:space-between;padding:0 12px;border-radius:8px;text-align:left;font-size:16px;font-weight:650}
+#cities small{display:block;font-size:13px;line-height:1.25}
+#cities time{font:20px/1 LCD,monospace;white-space:nowrap}
+#cities p{padding:14px 12px}
+.manage-row{gap:8px}
+.manage-row .name{font-size:16px}
+.manage-row .name small{font-size:13px}
+dialog .add-key{margin-bottom:14px}
+.archive{margin:12px auto -8px;display:flex;color:var(--muted)}
+.archive:hover{color:var(--negative)}
+label,legend{font-size:14px;font-weight:670;line-height:1.35;display:block;padding:0;text-align:left;overflow-wrap:anywhere}
+input:not([type=checkbox],[type=radio],[type=range]){
+  display:block;border:1px solid var(--edge);background-color:var(--well);font-size:16px;font-weight:520;color:var(--ink);
+  width:100%;min-width:0;border-radius:8px;min-height:47px;padding:11px 13px;font-family:inherit;line-height:1.3;
+}
+input[type=date]{appearance:none;text-align:left}
+input::-webkit-date-and-time-value{text-align:left}
+input::placeholder{color:var(--muted)}
+input[type=number]{appearance:textfield;-moz-appearance:textfield}
+input::-webkit-inner-spin-button,input::-webkit-outer-spin-button{-webkit-appearance:none}
+fieldset{margin:0;padding:0;min-width:0;border:0}
+form>*+label,form>*+fieldset,.colors~fieldset:not(#icons){margin-top:17px}
+label>input,label>select,legend+div,.adjust{margin-top:7px}
+form[aria-busy=true] .primary{cursor:progress;opacity:.7;pointer-events:none}
+/* The key being made, with its real face to fill in. */
+.pad.model{grid-template:auto auto/clamp(56px,19%,76px) minmax(0,1fr);gap:7px 12px;min-height:0;padding:12px 13px 13px 11px}
+.model>button{grid-row:1/3;align-self:center;position:relative;border-radius:10px}
+.pad.model .badge{width:100%;max-width:none}
+.model>button>svg{position:absolute;right:-2px;bottom:-2px;width:21px;height:21px;border-radius:50%;background:#2c2c2d;color:#fff;padding:4px}
+.model input{min-height:42px;border-color:#0000002b;background:#ffffff70;color:#1e1d1b;padding:7px 10px}
+.model input::placeholder{color:#1e1d1ba6}
+.model #name{font-size:19px;font-weight:800;letter-spacing:-.6px}
+.face{grid-area:2/2;display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:6px;font-size:13px;font-weight:670;line-height:1.35}
+.face:disabled{visibility:hidden}
+.face label{font-size:inherit}
+.face input,.face span,.face i{margin-top:3px;font:21px/1 LCD,monospace;letter-spacing:0}
+/* Minutes are always minutes, so the unit sits inside a wider goal. */
+.face label:has(+i),.face i{grid-area:1/1/2/3}
+.face label:has(+i) input{padding-right:46px}
+.face i{place-self:end;margin:0 12px 10px;pointer-events:none}
+.face div{grid-column:1/-1}
+.face span{display:flex;align-items:center;justify-content:center;gap:7px;height:42px;border-radius:8px;background:#261b0c17}
+@media(max-width:360px){.face input{padding-inline:6px}}
+/* Choosing an icon takes the place of the options, which keep the panel the same size. */
+.options{position:relative}
+.options:has(>#icons:not([hidden]))>:not(#icons){visibility:hidden}
+#icons{position:absolute;inset:10px 0 0;display:grid;grid:repeat(4,minmax(0,1fr))/repeat(8,minmax(0,1fr));gap:3px}
+#icons label,.colors label,.days label,.segment label{
+  cursor:pointer;position:relative;display:flex;align-items:center;justify-content:center;min-width:0;touch-action:manipulation
+}
+#icons label{border-radius:7px}
+#icons .charm{position:absolute;width:78%;aspect-ratio:1;max-width:40px}
+#icons label:has(:checked){background:var(--well);box-shadow:0 0 0 2px var(--ink)}
+fieldset input:is([type=radio],[type=checkbox]){position:absolute;opacity:0;margin:0;inset:0;width:100%;height:100%;cursor:pointer}
+fieldset label:has(:is([type=radio],[type=checkbox]):focus-visible){outline:2px solid var(--link);outline-offset:1px}
+.colors span{border-radius:8px;background:var(--plastic);box-shadow:0 2px color-mix(in srgb,var(--plastic),#20150c 37%)}
+.colors{justify-content:space-between;margin:14px -4px 0}
+.colors label{width:12.5%;height:42px;border-radius:8px}
+.colors span{display:grid;place-items:center;width:78%;max-width:39px;height:31px;pointer-events:none;color:transparent}
+.colors input:checked+span{color:#1a1916;box-shadow:0 0 0 2px var(--ink)}
+.segment,.days{align-items:stretch;gap:4px;padding:4px;background:var(--tint);border-radius:11px}
+.segment button,.segment label,.days label{
+  flex:1;border-radius:8px;min-height:38px;font-size:14px;font-weight:670;padding:6px 0;line-height:1.2
+}
+.segment label{gap:5px}
+.days label:has(:checked),.segment :is(button[aria-pressed=true],label:has(:checked)),#cities [aria-current]{
+  background:#2c2c2d;color:#ffdb90
+}
+.days label:has(:checked):after,.segment :is(button[aria-pressed=true],label:has(:checked)):after{
+  content:"";position:absolute;bottom:3px;width:9px;height:2px;background:#ffd26e;box-shadow:0 0 4px #ff9435
+}
+.segment button{position:relative}
+#cities [aria-current] small{color:#ffffffb0}
+.error:not(:empty){display:block;color:var(--negative);font-size:14px;margin-top:15px}
+.adjust{gap:12px;justify-content:space-between}
+.adjust #entry-total{text-align:center;font:31px/1 LCD,monospace;padding:7px}
+.entry-stats{margin:26px 0 18px;gap:14px}
+.entry-stats>div{flex:1;font-size:19px;font-weight:720}
+.entry-stats small{display:block;margin-bottom:2px}
+@media(hover:hover){
+  .option:hover{filter:brightness(1.05)}
+  #cities button:not([aria-current]):hover,#icons label:hover,.days label:not(:has(:checked)):hover,.segment :is(button:not([aria-pressed=true]),label:not(:has(:checked))):hover{background:var(--tint)}
+  :is(.top,.sheet-top,.adjust) .round:enabled:hover{box-shadow:inset 0 0 0 30px var(--tint)}
+  .colors label:hover span{filter:brightness(1.1)}
+}
+@media(max-width:600px){
+  /* On a phone, sheets are drawers in the bottom of the case. Pull one down by its title to shut it. */
+  dialog{
+    --shelf:clamp(15px,5vw,22px);--dim:rgb(20 16 14/calc(.38 - .38*var(--pulled,0)));
+    width:100%;margin:auto 0 0;padding-bottom:max(23px,var(--bottom));border-radius:22px 22px 0 0;border-top:1px solid #ffffff40;box-shadow:none;
+    max-height:calc(100dvh - max(14px,env(safe-area-inset-top)));transition:translate .3s cubic-bezier(.2,.8,.2,1)
+  }
+  dialog[open]{animation:drawer .3s cubic-bezier(.2,.8,.2,1)}
+  dialog.held{transition:none}
+  /* A closed drawer slides away without holding up the page. Its shadow stands in for the backdrop. */
+  dialog[inert]{display:block;position:fixed;inset:0;overflow:hidden;z-index:4;animation:shut .22s cubic-bezier(.3,.5,.5,1) forwards}
+  @keyframes drawer{from{translate:0 100%}}
+  @keyframes shut{from{box-shadow:0 0 0 100vmax var(--dim)}to{translate:0 100%;box-shadow:0 0 0 100vmax #14100e00}}
+  .sheet-top{padding:22px 0 4px;margin-bottom:14px;gap:8px;touch-action:none;user-select:none;cursor:grab}
+  .sheet-top:before{content:"";position:absolute;top:9px;left:calc(50% - 20px);width:40px;height:4px;border-radius:4px;background:var(--edge)}
+  .sheet-top h2{font-size:23px}
+  .colors span{height:28px}
+  .days{gap:3px}
+  dialog .pair,.entry-stats{gap:10px}
+  dialog .pair button{padding-inline:8px}
+}
+@media(max-height:710px){
+  .sheet-top{padding:12px 0 4px;margin-bottom:10px}
+  form>*+label,form>*+fieldset,.colors~fieldset:not(#icons){margin-top:12px}
+}

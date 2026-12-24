@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+#MISE description="Use the whole app in Chrome and Safari's engine, on a Mac with Chrome"
+#MISE depends=["build"]
+set -euo pipefail
+node_modules/.bin/playwright-core install webkit
+bun --no-env-file test/browser.ts

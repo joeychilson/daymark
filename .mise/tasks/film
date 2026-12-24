@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+#MISE description="Record a walkthrough on sample data into video/, on a Mac with Chrome and ffmpeg"
+#MISE depends=["build"]
+set -euo pipefail
+bun --no-env-file test/film.ts

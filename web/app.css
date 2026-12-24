@@ -1,0 +1,99 @@
+@import "./review.css";
+@import "./sheets.css";
+@import "./machine.css";
+@import "./settings.css";
+@font-face{font-family:DM;src:url("/dm.woff2") format("woff2");font-weight:100 1000;font-display:swap}
+@font-face{font-family:LCD;src:url("/lcd.woff2") format("woff2");font-display:swap}
+:root{
+  --shell:#e5dfd0;--tint:#2f280f12;--shade-rim:#766d5c;--well:#fcfaf3;--ink:#292927;--muted:#625f58;--edge:#b2ac9e;
+  --accent:#e75229;--link:#a53615;--negative:#b12c23;
+  --faint:#968f80;
+  --bottom:env(safe-area-inset-bottom,0px);
+  font:500 16px/1.4 DM,system-ui,sans-serif;-webkit-text-size-adjust:100%;text-size-adjust:100%;
+  font-synthesis:none;-webkit-font-smoothing:antialiased;color:var(--ink);-webkit-tap-highlight-color:transparent
+}
+.blue{--plastic-base:#b7d8ef;--solid:#1c6fd6}
+.green{--plastic-base:#cbe4a1;--solid:#24744f}
+.purple{--plastic-base:#d7c2ed;--solid:#7840ce}
+.cyan{--plastic-base:#a6e0ce;--solid:#117489}
+.orange{--plastic-base:#ffda85;--solid:#b8510b}
+.pink{--plastic-base:#f6b1a2;--solid:#bd3054}
+.indigo{--plastic-base:#adb4ef;--solid:#575acb}
+.olive{--plastic-base:#d7d692;--solid:#6b781b}
+.blue,.green,.purple,.cyan,.orange,.pink,.indigo,.olive{--plastic:var(--plastic-base)}
+*{box-sizing:border-box}
+body,h1,h2,p{margin:0}
+body{font-size:15px;letter-spacing:-.2px}
+body:has(dialog[open]){overflow:hidden}
+button,input,select{font:inherit;letter-spacing:inherit;color:inherit}
+button,a{touch-action:manipulation;cursor:pointer;text-decoration:none;color:inherit}
+button{display:inline-flex;justify-content:center;align-items:center;gap:8px;background:none;border:0;padding:0;text-align:center;user-select:none;transition:background-color .14s,color .14s,transform .12s,box-shadow .15s}
+button:disabled{cursor:default;color:var(--faint)}
+button:not(:disabled):active{transform:scale(.97)}
+button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid var(--link);outline-offset:2px}
+input:focus-visible{outline:2px solid var(--ink);outline-offset:0}
+svg{display:block;flex-shrink:0;pointer-events:none}
+[hidden]{display:none!important}
+.sr{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden;white-space:nowrap}
+h1{font-size:38px;letter-spacing:-.05em;line-height:1.04;font-weight:800}
+h2{font-size:27px;line-height:1.1;font-weight:770;letter-spacing:-1px}
+p{color:var(--muted);line-height:1.5}
+small{font:550 14px/1.4 DM,system-ui,sans-serif;letter-spacing:-.18px;color:var(--muted)}
+.primary,.secondary{
+  min-height:46px;border-radius:8px;font-weight:720;padding:0 16px;line-height:1.2;
+  background:linear-gradient(#4f4e4b,#373737);color:#fffbee;box-shadow:inset 0 1px #ffffff40,0 3px #222
+}
+.primary{background:linear-gradient(#ff8150,#fc5623);color:#301b12;box-shadow:inset 0 1px #ffffff70,0 3px #903315}
+:is(.primary,.secondary):active:not(:disabled){translate:0 3px;transform:none;box-shadow:none}
+.round{width:44px;height:44px;border-radius:10px;flex-shrink:0}
+.text-action{font-weight:680;color:var(--link);min-height:40px}
+.wide{width:100%}
+.top,.brand,.date-nav,.habit,.name small,.month-title,.between,.legend,.legend span,.filter,.summary,.history-streak{display:flex;align-items:center}
+.month-title,.between{justify-content:space-between}
+.date-nav{white-space:nowrap}
+.date-picker{padding:0 4px;height:44px;border-radius:8px}
+.habit{gap:12px;text-align:left;min-width:0;justify-content:flex-start;flex:1;align-self:stretch}
+.badge{display:grid;place-items:center;width:42px;height:42px;flex-shrink:0;color:var(--solid);pointer-events:none}
+.badge .charm{width:100%;height:100%;filter:drop-shadow(0 1px 1px #261e134d)}
+.name{font-size:18px;letter-spacing:-.6px;font-weight:710;line-height:1.2;min-width:0;overflow-wrap:anywhere}
+.name small{gap:5px;margin-top:3px}
+.history-streak svg{color:var(--accent)}
+.offline{color:var(--negative);width:100%;padding:12px 0}
+.loading{min-height:50vh;display:grid;place-items:center;animation:appear .4s .25s backwards}
+.gate{width:100%;max-width:400px;margin:auto;text-align:center}
+.gate .brand{margin:6px auto 24px;justify-content:center}
+.gate .bezel{margin-bottom:27px}
+.gate p{margin:4px auto 32px;font-size:16px}
+.gate .text-action{margin-top:14px}
+.gate form small{display:block;text-align:left;margin-top:8px}
+#toast{position:fixed;left:50%;bottom:calc(24px + var(--bottom));width:max-content;max-width:calc(100vw - 40px);font-size:14px;font-weight:600;color:#fff9ed;background:#202122;padding:13px 20px;border-radius:12px;transform:translate(-50%,6px);opacity:0;transition:.15s;pointer-events:none;z-index:5}
+#toast.show{transform:translate(-50%,0);opacity:1}
+@keyframes appear{from{opacity:0}to{opacity:1}}
+.empty{padding:26px 8px 10px;text-align:center}
+.empty p{margin-top:6px;margin-bottom:24px}
+.other{margin-top:12px}
+.month-title button:nth-child(2){font-size:20px;font-weight:730;letter-spacing:-.8px;height:44px}
+.month-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));row-gap:3px;place-items:center;font-size:14px}
+.month-days span{padding-bottom:6px;font-size:12px;color:var(--muted);font-weight:570}
+.month-days :is(button,i):before{content:"";position:absolute;inset:auto 0 20px;height:4px;background:linear-gradient(#e0ab6c 50%,#8f5c38 50%)}
+.month-days i{position:relative;width:100%;height:100%}
+.month-days button{
+  font-variant-numeric:tabular-nums;position:relative;flex-direction:column;gap:0;justify-content:end;
+  --tile:clamp(38px,8vh,61px);width:100%;height:var(--tile);padding:1px 0 3px;line-height:1;border-radius:8px
+}
+.month-days b{font-size:13px;line-height:17px;height:17px}
+.month-days .plant{position:relative;width:min(100%,var(--tile) - 21px)}
+.month-days button[aria-pressed]{color:white;background:#292b29;box-shadow:inset 0 1px 3px #10110d}
+.month-days [aria-current]:not([aria-pressed]){box-shadow:inset 0 0 0 1.5px var(--ink)}
+@media (hover:hover){
+  :is(.primary,.secondary):hover{filter:brightness(1.08)}
+  .month-title .round:not(:disabled):hover{background:var(--tint)}
+  .month-days button:enabled:hover{box-shadow:0 0 0 1.5px var(--ink)}
+  .text-action:hover{color:var(--ink)}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+@media(prefers-color-scheme:dark){
+  :root{color-scheme:dark;--shell:#414145;--tint:#ffffff17;--shade-rim:#161619;--well:#2a2a2d;--ink:#faf8ef;--muted:#d0cfc9;--edge:#69696b;--link:#ffa17c;--accent:#ff744a;--negative:#ff9d95;--faint:#999892}
+  .month-days button[aria-pressed]{color:#242426;background:#f1ebdc}
+  :is(.cell,.legend){--partial:color-mix(in srgb,var(--plastic),black 50%)}
+}

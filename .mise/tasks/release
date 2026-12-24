@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+#MISE description="Verify, publish v<version> from package.json, and run it on my own site before anyone else gets it"
+#MISE tools={gh="2", railway="5"}
+set -euo pipefail
+
+fail() { echo "release: $*" >&2; exit 1; }
+[[ -z $(git status --porcelain) ]] || fail "commit everything first: a release is a commit"
+branch=$(git branch --show-current)
+[[ $branch == main ]] || fail "release from main (currently on ${branch:-detached HEAD})"
+version=$(bun --no-env-file -p 'require("./package.json").version')
+[[ $version =~ ^[0-9]+(\.[0-9]+){2}$ ]] || fail "\"$version\" isn't a release version (no pre-releases)"
+[[ -z ${1:-} || -f $1 ]] || fail "notes file not found: $1"
+gh auth status >/dev/null 2>&1 || fail "GitHub CLI isn't signed in (gh auth login)"
+railway whoami >/dev/null 2>&1 || fail "Railway CLI isn't signed in (railway login)"
+gh release view "v$version" >/dev/null 2>&1 && fail "v$version is already out: raise the version in package.json"
+
+mise run verify
+
+echo "Building the container on GitHub..."
+git push origin main
+run=$(gh workflow run container.yml --ref main | grep -oE '[0-9]+$')
+gh run watch "$run" --exit-status --compact >/dev/null || fail "the container didn't build: gh run view $run --log-failed"
+
+echo "Starting it on my site..."
+image=ghcr.io/joeychilson/daymark:$version
+site=(--project 5bb77a67-6f66-4bb5-84bf-e2fed3975d67 --service daymark --environment production)
+railway service source connect "${site[@]}" --image "$image" >/dev/null
+for _ in {1..60}; do
+  sleep 5
+  status=$(railway deployment list "${site[@]}" --limit 1 --json | jq -r --arg image "$image" '.[0] | select(.meta.image == $image).status')
+  [[ $status =~ ^(SUCCESS|FAILED|CRASHED)$ ]] && break
+done
+[[ $status == SUCCESS ]] || fail "my site didn't start it (${status:-still waiting}), so nobody else gets it"
+
+notes=$(mktemp)
+trap 'rm -f "$notes"' EXIT
+if [[ -n ${1:-} ]]; then
+  cp "$1" "$notes"
+else
+  last=$(git describe --tags --abbrev=0 2>/dev/null || true)
+  git log --format='- %s' ${last:+"$last.."}HEAD >"$notes"
+fi
+gh release create "v$version" --target "$(git rev-parse HEAD)" --title "Daymark $version" --notes-file "$notes" --latest

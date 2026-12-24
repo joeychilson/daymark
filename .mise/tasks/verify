@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+#MISE description="Build, check types and test the journal and access controls"
+#MISE depends=["build"]
+set -euo pipefail
+node_modules/.bin/tsc -p .
+bun --no-env-file test --only-failures

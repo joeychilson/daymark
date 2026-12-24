@@ -1,0 +1,44 @@
+name: Container
+
+# `mise run release` starts the build, then publishing the GitHub release makes that build the one everyone gets.
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/joeychilson/daymark
+
+jobs:
+  build:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Start it and sign in
+        run: |
+          docker build --tag daymark .
+          key=$(openssl rand -hex 32)
+          docker run --detach --name daymark --publish 3210:3210 --volume journal:/data \
+            --env OWNER_KEY="$key" --env APP_ORIGIN=https://localhost:3210 daymark
+          curl -fsS --retry 20 --retry-delay 1 --retry-all-errors http://localhost:3210/healthz
+          curl -fsS http://localhost:3210/api/owner --header 'Origin: https://localhost:3210' --header 'X-Daymark: 1' \
+            --json "{\"key\":\"$key\",\"zone\":\"UTC\"}"
+      - name: Publish this version
+        run: |
+          docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<<"${{ github.token }}"
+          docker buildx create --use
+          docker buildx build --platform linux/amd64,linux/arm64 --provenance=false --push \
+            --tag "$IMAGE:$(jq -r .version package.json)" .
+
+  latest:
+    if: github.event_name == 'release'
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<<"${{ github.token }}"
+          docker buildx imagetools create --tag "$IMAGE:latest" "$IMAGE:${GITHUB_REF_NAME#v}"

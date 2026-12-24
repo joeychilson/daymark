@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+#MISE description="Open a disposable local preview, optionally with --empty"
+#MISE depends=["build"]
+set -euo pipefail
+exec bun --no-env-file test/dev.ts "$@"

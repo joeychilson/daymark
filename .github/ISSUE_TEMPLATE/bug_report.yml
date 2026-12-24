@@ -1,0 +1,35 @@
+name: Bug report
+description: Something Daymark did wrong
+labels: [bug]
+body:
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: Paste any error as it was, without your owner key or anything private from your journal.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Start from `mise run dev` if you can, so it can be tried on the sample journal.
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Device and browser
+      placeholder: iPhone 17, Safari 27, added to the home screen
+    validations:
+      required: true

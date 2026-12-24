@@ -1,0 +1,61 @@
+/* Settings stand on the ledge next to the cat. The keys below can be moved. */
+.setup .hud{padding-left:18px}
+.ledge{background:url("/wall-day.webp") 100% 80%/cover}
+/* The clip keeps the empty space around the cat from taking presses meant for its neighbour. */
+.setup .cat{left:auto;right:-1%;height:64%;transform-origin:50% 100%;clip-path:inset(0 0 0 6.5%)}
+.things{position:absolute;inset:auto 26% 4% 1%;height:72%;display:grid;grid:minmax(0,1fr)/repeat(4,minmax(0,1fr))}
+.things>*{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-width:0;cursor:pointer}
+.things>*>svg{width:calc(100% - 12px);min-height:0;flex:0 1 auto;filter:drop-shadow(1px 3px #391b1a4d);transition:translate .1s steps(2)}
+.things rect{fill:#dcc79c}
+.things .weekend{fill:#e79a7c}
+.things .today{fill:#252a44}
+.things path{fill:#252a44}
+.things .hours{fill:#c39a63}
+.tag{
+  flex:none;max-width:calc(100% + 6px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;position:relative;margin:-5px 0 4px;padding:3px 7px 2px;text-align:center;
+  background:#253745;color:#eef5dc;border-bottom:3px solid #14212b;font:24px/1 LCD,monospace;text-transform:uppercase
+}
+/* A city can take two lines. */
+[data-act=zones] .tag{white-space:normal}
+.things>:active{transform:none}
+.things>:active>svg{translate:0 2px}
+.things>:active .tag{border-bottom-width:1px;translate:0 2px}
+.things>:focus-visible{outline:3px solid #fff;outline-offset:-1px}
+.top .round[aria-pressed=true]{background:#2c2c2d;color:#ffdb90}
+.arrange{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.arrange:not(:has(>:nth-child(2))){grid-template-columns:minmax(0,1fr)}
+.desk h2{font-size:19px;letter-spacing:-.5px;margin:24px 0 4px}
+.pad:only-child .grip{visibility:hidden}
+.grip{touch-action:none;cursor:grab}
+.pad .grip{grid-column:1;padding:0 0 0 calc(var(--lip) - 2px)}
+.grip:before{inset-inline:var(--lip) 2px}
+.pencil{pointer-events:none}
+.plan{grid-row:2;grid-column:2;align-self:center;justify-self:center;text-align:center;margin-bottom:6px;font-size:calc(14px - 2px*var(--tight));font-weight:650;line-height:1.2;letter-spacing:-.3px;pointer-events:none}
+.lifted{z-index:4;scale:1.04;cursor:grabbing;box-shadow:0 4px var(--edge-key),0 18px 26px -4px #2a1c1070,inset 0 1px var(--glint);transition:scale .12s,box-shadow .12s}
+.lifted *{cursor:grabbing}
+@media(hover:hover){.things>:hover:not(:active)>svg{translate:0 -4px}}
+@media(prefers-color-scheme:dark){
+  .ledge{background:url("/wall-night.webp") 100% 66%/cover}
+  .things>*>svg{filter:drop-shadow(0 3px #18152e83)}
+}
+@media(min-width:1000px){
+  .setup .cat{height:54%}
+  .tag{font-size:clamp(19px,1.95vw,24px);padding-inline:5px}
+  .desk:has(.pads){display:flex;flex-direction:column}
+  .arrange:not(:has(>:nth-child(3))){grid-template-columns:minmax(0,1fr)}
+  .arrange:has(>:nth-child(7)){grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(min-width:721px) and (max-width:999px){.arrange:has(>:nth-child(3)){grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:721px) and (max-width:999px){.things{right:18%}}
+/* At the top of a phone, so the keyboard doesn't cover the cities. */
+@media(max-width:720px){dialog:has(#city){margin-block:max(56px,env(safe-area-inset-top)) auto}}
+@media(max-width:600px){dialog:has(#city){margin-bottom:0;height:calc(100dvh - max(56px,env(safe-area-inset-top)))}}
+@media(max-width:510px){
+  .setup .hud{padding-left:11px}
+  .things>*>svg{width:calc(100% - 7px)}
+  .tag{font-size:17px;padding:2px 2px 1px;margin-bottom:2px;border-bottom-width:2px}
+}
+@media(max-width:360px){
+  .tag{font-size:15px}
+  .plan{letter-spacing:-.5px;font-size:11px}
+}

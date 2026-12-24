@@ -1,0 +1,164 @@
+/* History shares the same display and controls as today's keys. */
+.week-nav{width:100%;justify-content:space-between}
+.hud:has(.week-nav){padding:0 3px}
+.week-garden{
+  display:grid;grid-template-columns:repeat(7,minmax(0,1fr));
+  background:linear-gradient(#415c68,#718383 73%,#f6c580 73% 76%,#704934 76% 79%,#253745 79%);
+}
+.week-garden button{
+  display:grid;grid-template:23% 54% 23% / minmax(0,1fr);justify-items:center;gap:0;min-width:0;overflow:clip;
+  color:#fbf5e5;font:clamp(19px,3vw,24px)/1 LCD,monospace;text-transform:uppercase;letter-spacing:.03em;
+  text-shadow:0 2px #23313b
+}
+/* The sprites have transparent sides. Fit the tallest flower above the shelf. */
+.week-garden .plant{align-self:end;grid-row:2;width:min(135%,3.3 * 100% / var(--ratio))}
+.week-garden span{grid-row:3;font-size:clamp(15px,4.6vw,1em)}
+.week-garden button:focus-visible{outline-offset:-3px;outline-color:#ffe58c}
+.grid-row,.trend-row{display:grid;align-items:center;min-height:64px;gap:6px}
+.grid-row{grid-template-columns:minmax(0,3.6fr) minmax(40px,.9fr) repeat(7,minmax(0,1fr))}
+.grid-row .habit,.trend-row .habit{padding:8px 0;gap:9px}
+.grid-row .name,.trend-row .name{font-size:17px}
+.grid-row .badge,.trend-row .badge{width:36px;height:36px}
+.grid-head,.trend-head{font-size:13px;font-weight:650;color:var(--muted);text-align:center;min-height:36px}
+.grid-head>div:first-child,.trend-head>div:first-child{text-align:left}
+.grid-head{position:sticky;top:0;z-index:2;background:var(--shell)}
+.grid-head button{display:block;line-height:1.2;padding:5px 0;border-radius:5px}
+.grid-head button[aria-current]{color:var(--link)}
+.week-garden [aria-current]{color:#ffda8a}
+.history-streak{color:var(--muted);justify-content:center;gap:4px;font-weight:650}
+.cell{height:100%;border-radius:6px;font-size:15px;line-height:1;font-weight:680;font-variant-numeric:tabular-nums}
+.cell span,.legend i{
+  display:grid;place-items:center;width:41px;max-width:100%;height:37px;border-radius:7px;
+  background:var(--tint)
+}
+.cell span{letter-spacing:-.35px;transition:translate .12s;position:relative;isolation:isolate}
+.cell b{font-weight:inherit}
+.cell,.legend{--partial:var(--plastic)}
+.cell .level{fill:var(--partial);scale:1 -1}
+.cell span.six-digits{font-size:11px;letter-spacing:-.55px}
+.cell.off span{color:var(--faint);background:none}
+.cell.done span,.legend .filled{
+  color:#201e1a;background:var(--plastic);box-shadow:0 2px color-mix(in srgb,var(--plastic),#1c1612 42%)
+}
+.legend .half{background:linear-gradient(to top,var(--partial) 46%,var(--tint) 46%)}
+.cell:active:not(:disabled) span{translate:0 2px}
+.legend{gap:20px;flex-wrap:wrap;margin-top:21px;font-size:13px;color:var(--muted);--plastic:#ffaf75}
+.legend span{gap:7px}
+.legend i{width:13px;height:13px;border-radius:3px}
+.legend button{margin-left:auto}
+
+/* The graph is a real range input, including keyboard & touch inspection. */
+.scope{--phosphor:var(--plastic,#ffbe63);color:#f5f6e7}
+.filter{position:relative;max-width:58%;gap:7px}
+.filter .badge{width:29px;height:29px}
+.hud .filter select{
+  field-sizing:content;min-width:0;appearance:none;min-height:var(--hud);height:var(--hud);cursor:pointer;padding:0 22px 0 0;margin:0;border:none;max-width:100%;
+  background:transparent;color:inherit;font:24px/1 LCD,monospace;letter-spacing:.3px;text-transform:uppercase;text-overflow:ellipsis;
+}
+.hud .filter select:focus-visible{outline-color:#fff;outline-offset:-2px}
+.hud .filter option{color:#282824;background:#fffcf3;font:16px DM,sans-serif}
+.filter>svg{position:absolute;right:2px}
+.hud:has(.filter){padding-inline:17px}
+.period{font-size:21px;color:#dae5d8;white-space:nowrap;letter-spacing:0}
+figure{margin:0;display:flex;flex-direction:column;padding:4px 15px 9px;font:21px/1 LCD,monospace}
+figcaption{display:flex;align-items:center;justify-content:space-between;color:#d7e1dc;gap:10px;min-height:31px}
+figcaption output{color:var(--phosphor);text-align:right;overflow-wrap:anywhere}
+.bars{display:flex;flex:1;min-height:0;position:relative}
+.bar{display:flex;flex:1;flex-direction:column;min-width:0;position:relative;color:#c4d4db;font-size:18px}
+.bar-track{width:min(79%,45px);flex:1;min-height:0;align-self:center;stroke:#33434b;stroke-dasharray:3 1;shape-rendering:crispEdges}
+.bar-track path+path{stroke:var(--phosphor)}
+.bar-date{white-space:nowrap;text-align:center;margin-top:6px}
+.bar:first-child .bar-date{text-align:left}
+.bar:last-of-type .bar-date{align-self:flex-end}
+.length-30 .bar:is(:not(:nth-child(5n+1),:last-of-type),:nth-child(26)) .bar-date{visibility:hidden}
+#chart{position:absolute;z-index:1;inset:0;width:100%;height:100%;opacity:0;cursor:crosshair;touch-action:pan-y;margin:0;padding:0}
+.bars:has(:focus-visible){outline:2px solid #fff;outline-offset:3px}
+.bar.selected .bar-track{stroke:#556970}
+.bar.selected path+path{stroke:#fff}
+.bar.selected .bar-date{color:white}
+.ranges button{white-space:nowrap}
+.summary{gap:12px;line-height:1.24;margin:16px 0;font-size:16px;font-weight:670}
+.summary strong{font:46px/1 LCD,monospace;letter-spacing:-1px}
+.summary small{display:block;margin-top:2px}
+.trend-row{width:100%;grid-template-columns:minmax(0,2fr) 1.7fr .6fr .6fr 16px;font-variant-numeric:tabular-nums;gap:10px}
+.trend-row>svg{color:var(--muted)}
+.trend-head div:nth-child(2){text-align:left}
+.goal-stat{display:flex;align-items:center;gap:12px}
+.meter{display:block;flex:1;background:var(--tint);height:9px;border-radius:3px}
+.meter svg{background:var(--plastic);border-radius:inherit;box-shadow:0 2px color-mix(in srgb,var(--plastic),#1c1612 42%)}
+.records,.last-week{display:flex;align-items:center;justify-content:space-around}
+.records{align-items:flex-start;padding:6px 0;margin-bottom:14px;gap:10px}
+.records>div{flex:1;min-width:0;font-weight:720;font-size:21px;letter-spacing:-.7px;overflow-wrap:anywhere}
+.records small,.last-week small{display:block;margin-bottom:4px}
+.last-week{margin-top:12px;text-align:center}
+.last-week>div{min-width:0;flex:1}
+.last-week button{width:100%;height:46px}
+@media(hover:hover){
+  .cell:not(:active):hover span{translate:0 -2px}
+  .grid-head button:hover,.trend-row:hover .name,.grid-row .habit:hover .name{color:var(--link)}
+  .week-garden button:hover{background:#ffffff16}
+  .hud .filter select:hover{color:var(--phosphor)}
+}
+@media(max-width:720px){
+  .grid-row{grid-template-columns:repeat(7,minmax(0,1fr));row-gap:0;column-gap:3px;padding:3px 0 7px}
+  .grid-head>div{display:none}
+  .grid-row .habit{grid-column:1/7;padding:4px 0;min-height:43px}
+  .grid-row .name{font-size:16px}
+  .grid-row .name small{display:inline;font-size:13px;font-weight:540;margin:0 0 0 7px}
+  .history-streak{grid-column:7;justify-self:center;font-size:13px;gap:2px}
+  .grid-row .badge{width:30px;height:30px}
+  .cell{min-height:44px;font-size:14px}
+  .cell span{width:37px;height:34px}
+  .legend{font-size:12px;gap:12px;margin-top:14px}
+  .legend span{gap:5px}
+  .trend-row{grid-template-columns:minmax(0,1.9fr) .94fr .56fr .5fr 12px;gap:4px;font-size:13px;min-height:59px}
+  .trend-row>svg{width:12px}
+  .trend-row .name{font-size:15px;letter-spacing:-.4px}
+  .trend-row .habit{gap:6px}
+  .trend-row .badge{width:30px;height:30px}
+  .goal-stat{display:block}
+  .meter{height:6px;margin:0 7px 6px}
+  .trend-head div:nth-child(2){text-align:center}
+  .trend-head{font-size:12px;min-height:36px}
+  .segment.ranges button{font-size:13px;padding-inline:2px}
+  .summary{font-size:14px;gap:10px;margin:14px 0}
+  .summary small,.records small{font-size:12px}
+  .summary strong{font-size:40px}
+  .records>div{font-size:17px}
+  .last-week{margin-top:4px}.last-week small{font-size:12px}
+  .last-week button{padding:0 2px}
+  .activity-trend .text-action{font-size:13px}
+  .hud:has(.filter){padding:0 9px}
+  .hud .filter select{font-size:20px;padding-right:19px}
+  .filter .badge{display:none}
+  .period{font-size:16px}
+  figure{padding:1px 8px 7px;font-size:17px}
+  figcaption{min-height:32px}
+  figcaption output{max-width:58%}
+  .bar{font-size:15px}
+  .length-30 .bar:not(:nth-child(10n+1),:last-of-type) .bar-date{visibility:hidden}
+  .bars:not(.length-7,.length-30) .bar:not(:nth-child(4n+1),:last-of-type) .bar-date{visibility:hidden}
+}
+@media(min-width:1000px){
+  .grid-row{grid-template-columns:minmax(0,3.4fr) 38px repeat(7,minmax(0,1fr));gap:4px;min-height:60px}
+  .trend-row{min-height:46px}
+  .grid-row .name{font-size:16px}
+  .grid-row .badge,.trend-row .badge{width:32px;height:32px}
+  .grid-row .habit,.trend-row .habit{padding-block:4px}
+  .grid-head,.trend-head{min-height:30px}
+  .legend{margin-top:14px}
+  .summary{margin:12px 0}
+  .summary strong{font-size:42px}
+}
+@media(max-width:380px){
+  .legend{gap:9px}
+  .trend-row{font-size:12px}
+  .summary strong{font-size:36px}
+  .records{gap:4px}.records>div{font-size:15px}
+  .cell span.six-digits{font-size:9px}
+  .bar{font-size:14px}
+  figure{font-size:15px}
+  .hud .filter select{font-size:17px}
+  .period{font-size:14px}
+  .grid-row .habit{gap:5px}
+}
