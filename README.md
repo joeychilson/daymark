@@ -17,7 +17,7 @@ goals and blooms when you've met them all, and the cat acts out whatever you jus
 
 ## Install
 
-[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template/mYjcdQ)
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template/daymark)
 
 This makes your own copy on [Railway](https://railway.com), with its own address, storage and owner key. It's set to back
 up daily and to install new versions by itself. Railway bills you for what it uses.
