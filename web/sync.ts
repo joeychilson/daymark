@@ -64,6 +64,12 @@ export class Journal {
     this.pause()
   }
 
+  // Taps made just before signing out still get saved.
+  async finish() {
+    await this.tail
+    this.stop()
+  }
+
   // Read snapshots and commit taps in order. A slower read can't overwrite a newer save.
   private queue(task: () => Promise<void>) {
     const result = this.tail.then(() => this.closed ? undefined : task())

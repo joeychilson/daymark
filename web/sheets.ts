@@ -133,14 +133,14 @@ export function entry(a: Activity, day: string, today: string) {
 
 export type Security = { recent: boolean, passkeys: { id: string, label: string, created: number }[] }
 
-export function security(s: Security) {
+export function security(s?: Security) {
   return panel("Security", `
-    ${s.passkeys.map(k => `<div class="manage-row">${icon("fingerprint-simple",24)}
+    ${!s ? "<p>Reconnect to see your passkeys.</p>" : s.passkeys.map(k => `<div class="manage-row">${icon("fingerprint-simple",24)}
       <span class="name">${esc(k.label)}<small>Added ${new Date(k.created).toLocaleDateString()}</small></span>
       <button class="text-action" data-act="remove-key" data-id="${esc(k.id)}">Remove</button></div>`).join("") ||
       "<p>Add a passkey to sign in with your face, fingerprint or device lock. Your owner key always works too.</p>"}
     <button class="primary wide add-key" data-act="add-key">${icon("fingerprint-simple",21)}Add passkey</button>
-    <div class="pair"><button class="secondary" data-act="logout">Sign out</button><button class="secondary" data-act="others">Sign out others</button></div>`)
+    <div class="pair"><button class="secondary" data-act="logout" ${!s || s.passkeys.length ? "data-passkey" : ""}>Sign out</button><button class="secondary" data-act="others">Sign out others</button></div>`)
 }
 
 export function enroll(recent: boolean) {

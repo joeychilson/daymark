@@ -87,8 +87,8 @@ export class Access {
     }
   }
 
+  // No attempt limit: a random 256-bit key can't be guessed, and a limit would let strangers lock the owner out.
   private checkKey(key: string) {
-    this.throttle("key", 10)
     requireThat(typeof key === "string" && /^[0-9a-f]{64}$/.test(key) && timingSafeEqual(Buffer.from(key), this.key),
       "That owner key didn’t match.", 403)
   }

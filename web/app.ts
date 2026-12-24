@@ -80,8 +80,25 @@ function lock(passkey: boolean, keyForm = false) {
     <div class="error" role="alert"></div></main>`
 }
 
+// Signing out locks the screen first and tells the server when it can, even after a reload.
+let leaving: Promise<void> | undefined
+async function leave(saved?: Promise<void>) {
+  if (!localStorage.getItem("leaving")) return
+  return leaving ??= Promise.resolve(saved).then(() => request("logout", {})).catch(e => {
+    if (!(e instanceof Failure) || e.status !== 401) throw e
+  }).then(() => localStorage.removeItem("leaving")).finally(() => leaving = undefined)
+}
+
+async function finishLeaving(saved?: Promise<void>) {
+  const waiting = "Signing out will finish when you reconnect."
+  const done = await leave(saved).then(() => true, () => false)
+  const note = $(".gate .error")
+  if (note && (!note.textContent || note.textContent === waiting)) note.textContent = done ? "" : waiting
+}
+
 async function start() {
   try {
+    await leave()
     const data = await request<Data>("data")
     lastDay = data.today
     view = { tab: "today", day: lastDay, end: lastDay, range: 30, filter: "" }
@@ -277,6 +294,7 @@ async function click(button: HTMLElement) {
     return
   }
   if (act === "passkey") {
+    await leave()
     const optionsJSON = await request<Parameters<typeof startAuthentication>[0]["optionsJSON"]>("challenge", {})
     const response = await startAuthentication({ optionsJSON })
     await request("unlock", { response, challenge: optionsJSON.challenge, zone: deviceZone })
@@ -296,7 +314,9 @@ async function click(button: HTMLElement) {
       if (zone !== data.zone) await journal.change({ type: "preferences", zone, sunday: data.sunday })
       return closeSheet(from)
     }
-    case "security": return show(sheets.security(await security()), from)
+    case "security": return show(sheets.security(await security().catch((e): undefined => {
+      if (e instanceof Failure) throw e
+    })), from)
     case "add-key": return show(sheets.enroll((await security()).recent), from)
     case "remove-key": return show(sheets.revoke(await security(), id), from)
     case "others": return show(sheets.panel("Sign out other devices?", `<form data-form="others">
@@ -306,11 +326,12 @@ async function click(button: HTMLElement) {
       download(data)
       return message("Exported your whole journal.")
     case "logout": {
-      const keys = await security()
-      await request("logout", {})
+      const saved = journal.finish(), passkey = "passkey" in button.dataset
+      journal = undefined
+      localStorage.setItem("leaving", String(passkey))
       history.replaceState(null, "", "#today")
-      lock(!!keys.passkeys.length)
-      return
+      lock(passkey)
+      return finishLeaving(saved)
     }
     case "archive": case "restore": {
       await journal.change({ type: act, id, version: activity(id).version })
@@ -365,6 +386,7 @@ async function submit(form: HTMLFormElement) {
   const field = (s: string) => String(data.get(s) ?? "").trim()
   const mode = form.dataset.form
   if (mode === "owner") {
+    await leave()
     await request("owner", { key: field("key"), zone: deviceZone })
     return start()
   }
@@ -578,7 +600,10 @@ document.addEventListener("keydown", e => {
   ;[ids[index], ids[to]] = [ids[to], ids[index]]
   slide(() => sort(ids))
 })
-setInterval(() => { if (journal) $("#hands")?.setAttribute("d", hands(journal.data.zone)) }, 5000)
+setInterval(() => {
+  if (journal) $("#hands")?.setAttribute("d", hands(journal.data.zone))
+  else void finishLeaving()
+}, 5000)
 
 let outside = false
 let held: { from: number, y: number, at: number, speed: number } | undefined
@@ -612,6 +637,7 @@ document.addEventListener("touchstart", () => {}, { passive: true })
 window.addEventListener("hashchange", navigate)
 window.addEventListener("online", () => journal?.refresh())
 window.addEventListener("offline", () => offline(true))
+window.addEventListener("storage", e => { if (journal && e.key === "leaving" && e.newValue) lock(e.newValue === "true") })
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) journal?.pause()
   else void journal?.refresh()

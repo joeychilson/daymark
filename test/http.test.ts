@@ -110,7 +110,7 @@ test("passkey ceremonies demand fresh proof, verification, correct origin and a 
   expect((await call("/api/enroll", c, {})).status).toBe(403)
   expect((await call("/api/enroll", c, {key})).status).toBe(200)
 })
-test("repeated failed sign-ins are throttled", async () => {
-  for(let i=0;i<10;i++) expect((await call("/api/owner","",{key:"no"})).status).toBe(403)
-  expect((await call("/api/owner","",{key:"no"})).status).toBe(429)
+test("wrong keys never stop the right one", async () => {
+  for(let i=0;i<50;i++) expect((await call("/api/owner","",{key:"0".repeat(64)})).status).toBe(403)
+  await signIn()
 })
