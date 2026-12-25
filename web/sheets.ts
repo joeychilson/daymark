@@ -1,9 +1,9 @@
 import {
-  activePlan, archived, colors, icons, kinds, planAt, scheduled, streaks, week,
+  activePlan, archived, colors, firstDay, icons, kinds, planAt, scheduled, streaks, week,
   type Activity, type Data, type Kind,
 } from "../src/habits"
 import { starters } from "./pages"
-import { badge, calendar, charm, dateInput, dayCount, esc, icon, round, unit, when } from "./pieces"
+import { badge, charm, dateInput, dayCount, esc, icon, round, unit, when } from "./pieces"
 
 export function panel(title: string, body: string, extra = "") {
   return `<div class="sheet-top">${extra}<h2 id="sheet-title" tabindex="-1" autofocus>${esc(title)}</h2>${round("close","x","Close")}</div>
@@ -13,15 +13,10 @@ export function panel(title: string, body: string, extra = "") {
 const owner = '<label>Owner key<input type="password" name="key" required autocomplete="current-password" placeholder="Confirm your owner key"></label>'
 const submit = (label: string) => `<button class="primary wide" type="submit">${label}</button>`
 
-export function pickDate(data: Data, day: string, month: string) {
-  return panel("Monthly garden", `${calendar(month, day, data)}
-    <p class="garden-hint">Each entry helps your plant grow. Meet every goal for the day to see it bloom.</p>
-    <div class="pair"><button class="secondary" data-act="jump">Jump to date</button>
-    <button class="primary" data-act="today">Today</button></div>`)
-}
-
-export function jumpDate(day: string, today: string, history: boolean) {
-  return panel("Jump to date", `<form data-form="jump">${dateInput(day, today, history ? "Week ending" : "Date")}${submit(history ? "View week" : "View day")}</form>`)
+// The browser's own date picker lies over the month's name, for days further back than a few taps.
+export function garden(calendar: string, today: string) {
+  return panel("Monthly garden", `<div class="garden">${calendar}
+    <input id="month" type="date" aria-label="Jump to a date" min="${firstDay}" max="${today}"></div>`)
 }
 
 export function extra(day: string, list: Activity[]) {

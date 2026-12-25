@@ -53,7 +53,7 @@ export function amount(a: Activity, n: number) {
 }
 export const dayCount = (n: number) => n + (n === 1 ? " day" : " days")
 
-export function calendar(month: string, selected: string, { today, sunday, activities }: Data) {
+export function calendar(month: string, selected: string, { today, sunday, activities }: Data, act: string) {
   const first = startWeek(month, sunday)
   const days = span(first, 42).filter(day => day < startMonth(month, 1))
   const prev = startMonth(month, -1), next = startMonth(month, 1)
@@ -61,7 +61,7 @@ export function calendar(month: string, selected: string, { today, sunday, activ
   return `<div class="calendar" data-month="${month}">
     <div class="month-title">
       ${round("month", "caret-left", "Previous month", `data-month="${prev}" ${prev < firstDay ? "disabled" : ""}`, 17)}
-      <button type="button" data-act="jump" aria-label="Jump to a date, ${title}">${title}</button>
+      <b>${title}</b>
       ${round("month", "caret-right", "Next month", `data-month="${next}" ${next > today ? "disabled" : ""}`, 17)}
     </div>
     <div class="month-days">
@@ -71,7 +71,7 @@ export function calendar(month: string, selected: string, { today, sunday, activ
         const result = daily(activities, day)
         const { done, total } = result
         const label = when(day, "full") + (total ? ", " + done + " of " + total + " goals met" : "")
-        return `<button type="button" data-act="day" data-day="${day}" ${day > today ? "disabled" : ""}
+        return `<button type="button" data-act="${act}" data-day="${day}" ${day > today ? "disabled" : ""}
           ${selected === day ? 'aria-pressed="true"' : ""} ${day === today ? 'aria-current="date"' : ""}
           aria-label="${label}" title="${label}">${day <= today ? plant(day,result) : ""}<b>${+day.slice(-2)}</b></button>`
       }).join("")}

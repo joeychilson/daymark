@@ -118,7 +118,7 @@ export function historyPage(data: Data, v: View) {
   return `<div class="deck"><h1 class="sr">History</h1><div class="bezel"><div class="glass">
   <div class="hud"><div class="date-nav week-nav">
     ${round("week", "caret-left", "Previous seven days", `data-day="${shift(v.end,-7)}" ${first <= firstDay ? "disabled" : ""}`, 18)}
-    <button class="date-picker" data-act="jump" aria-description="Choose week ending date">${range}</button>
+    <button class="date-picker" data-act="calendar" aria-description="Choose a week in the monthly garden">${range}</button>
     ${round("week", "caret-right", "Next seven days", `data-day="${next < today ? next : today}" ${v.end >= today ? "disabled" : ""}`, 18)}
   </div></div>
   <div class="week-garden">${days.map(day => {

@@ -72,7 +72,7 @@ small{font:550 14px/1.4 DM,system-ui,sans-serif;letter-spacing:-.18px;color:var(
 .empty{padding:26px 8px 10px;text-align:center}
 .empty p{margin-top:6px;margin-bottom:24px}
 .other{margin-top:12px}
-.month-title button:nth-child(2){font-size:20px;font-weight:730;letter-spacing:-.8px;height:44px}
+.month-title b{font-size:20px;font-weight:730;letter-spacing:-.8px;line-height:44px;padding:0 8px;border-radius:8px}
 .month-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));row-gap:3px;place-items:center;font-size:14px}
 .month-days span{padding-bottom:6px;font-size:12px;color:var(--muted);font-weight:570}
 .month-days :is(button,i):before{content:"";position:absolute;inset:auto 0 20px;height:4px;background:linear-gradient(#e0ab6c 50%,#8f5c38 50%)}

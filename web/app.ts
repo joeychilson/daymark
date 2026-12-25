@@ -154,12 +154,7 @@ function render(log?: Log, before = 0) {
 
   // The garden may be open when a log arrives from another device.
   const garden = $(".calendar",sheet)
-  if (garden) {
-    const buttons = () => Array.from(sheet.querySelectorAll<HTMLElement>(".calendar button"))
-    const index = buttons().indexOf(oldFocus)
-    garden.outerHTML = calendar(garden.dataset.month!,view.day,data)
-    if (index >= 0) buttons()[index].focus({ preventScroll:true })
-  }
+  if (garden) turn(garden.dataset.month!)
 
   if (!changed || !log) return
   const row = key()
@@ -258,6 +253,17 @@ function showIcons(open: boolean) {
 
 const security = () => request<sheets.Security>("security")
 
+// The garden for a month. A day picked from History shows the week that ends there.
+function month(start: string) {
+  return view.tab === "history" ? calendar(start, view.end, journal!.data, "week") : calendar(start, view.day, journal!.data, "day")
+}
+function turn(start: string) {
+  const buttons = () => Array.from(sheet.querySelectorAll<HTMLElement>(".calendar button"))
+  const index = buttons().indexOf(document.activeElement as HTMLElement)
+  $(".calendar",sheet).outerHTML = month(start)
+  buttons()[index]?.focus({ preventScroll:true })
+}
+
 function showWeek(day: string) {
   const earliest = shift(firstDay, 6)
   view.end = day < earliest ? earliest : day
@@ -277,7 +283,7 @@ function showDay(day: string) {
 }
 
 async function click(button: HTMLElement) {
-  const { act, id = "", day = "", by, month = "" } = button.dataset
+  const { act, id = "", day = "", by } = button.dataset
   if (act === "start") return start()
   if (act === "pet") return react("heart")
   if (act === "key") {
@@ -338,11 +344,12 @@ async function click(button: HTMLElement) {
       input.value = button.dataset.value ?? String(Math.min(+input.max, Math.max(0, +input.value + Number(by))))
       return
     }
-    case "calendar": case "month": return show(sheets.pickDate(data, view.day, month || startMonth(view.day)))
-    case "jump": return show(sheets.jumpDate(view.tab === "history" ? view.end : view.day, data.today, view.tab === "history"))
-    case "today": return showDay(data.today)
+    case "calendar": return show(sheets.garden(month(startMonth(view.tab === "history" ? view.end : view.day)), data.today))
+    case "month": return turn(button.dataset.month!)
     case "day": return showDay(day)
-    case "week": return showWeek(day)
+    case "week":
+      closeSheet()
+      return showWeek(day)
     case "range":
       view.range = Number(button.dataset.range)
       render()
@@ -378,10 +385,6 @@ async function submit(form: HTMLFormElement) {
   if (!journal) return
   const id = form.dataset.id ?? "", day = field("day"), from = opened()
   switch (mode) {
-    case "jump":
-      if (view.tab === "history") showWeek(day)
-      else showDay(day)
-      break
     case "edit": {
       const days = data.getAll("days").map(Number)
       if (!days.length) throw new Failure("Choose at least one day.", 400)
@@ -493,6 +496,7 @@ document.addEventListener("change", e => {
   }
   if (form?.dataset.form === "entry" && el.name === "day" && el.value && el.validity.valid)
     show(sheets.entry(activity(form.dataset.id!), el.value, journal.data.today))
+  if (el.id === "month" && el.value && el.validity.valid) turn(startMonth(el.value))
   if (el.id === "filter") {
     view.filter = el.value
     render()

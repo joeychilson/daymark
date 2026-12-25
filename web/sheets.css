@@ -23,8 +23,10 @@ dialog::backdrop{background:var(--dim,#14100e61);animation:appear .16s ease-out}
 }
 :is(.top,.sheet-top) .round{width:36px;height:36px}
 :is(.top,.sheet-top) .round:after{content:"";position:absolute;inset:-4px}
-dialog .calendar{margin:-12px auto 12px;max-width:355px}
-dialog .garden-hint{font-size:14px;margin:17px auto 21px;text-align:center;max-width:330px;text-wrap:balance}
+.garden{position:relative;max-width:355px;margin:-12px auto 0}
+.garden #month{position:absolute;top:0;left:50px;width:calc(100% - 100px);min-height:44px;height:44px;padding:0;opacity:0;cursor:pointer}
+#month::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+.garden:has(#month:focus-visible) .month-title b{outline:2px solid var(--ink)}
 dialog .month-title{margin-bottom:6px}
 dialog .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 dialog .primary.wide,.gate form .primary{margin-top:22px;min-height:48px;font-size:16px}
