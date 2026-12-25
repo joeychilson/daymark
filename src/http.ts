@@ -11,8 +11,7 @@ function headers(response: Response, secure: boolean) {
   h.set("Content-Security-Policy", [
     "default-src 'self'", "base-uri 'none'", "frame-ancestors 'none'", "form-action 'self'", "object-src 'none'",
   ].join("; "))
-  const asset = /^(font\/|image\/)/.test(h.get("Content-Type") ?? "")
-  h.set("Cache-Control", asset ? "private, max-age=86400" : "no-store")
+  if (!h.has("Cache-Control")) h.set("Cache-Control", "no-store")
   h.set("X-Content-Type-Options", "nosniff")
   h.set("Referrer-Policy", "no-referrer")
   h.set("Cross-Origin-Resource-Policy", "same-origin")
@@ -56,14 +55,16 @@ export function app(store: Store, access: Access, origin: URL) {
   }
 
   async function route(req: Request, server: Bun.Server<undefined>) {
-    const path = new URL(req.url).pathname
+    const { pathname: path, search } = new URL(req.url)
     if (path === "/healthz" && req.method === "GET") {
       store.db.query("SELECT revision FROM settings").get()
       return new Response("OK")
     }
     requireThat(req.headers.get("host") === origin.host, "Invalid host.", 421)
     if (req.method === "GET" && (path === "/" || files.has(path))) {
-      return new Response(Bun.file(path === "/" ? "dist/index.html" : "dist" + path))
+      // A file asked for by version never changes.
+      return new Response(Bun.file(path === "/" ? "dist/index.html" : "dist" + path),
+        search.startsWith("?v=") ? { headers: { "Cache-Control": "private, max-age=31536000, immutable" } } : {})
     }
     requireThat(path.startsWith("/api/"), "Not found.", 404)
     const site = req.headers.get("sec-fetch-site")

@@ -30,9 +30,9 @@ const result = await Bun.build({
 })
 if (!result.success) throw new AggregateError(result.logs, "Failed to build Daymark")
 
-// Browsers keep these files for a day. A changed file gets a new address, so none shows an old one.
-for (const page of ["index.html", "manifest.webmanifest", "app.css", "app.js"]) {
+// Browsers keep these files for good. A changed file gets a new address, so none shows an old one.
+for (const page of ["manifest.webmanifest", "app.css", "app.js", "index.html"]) {
   const text = readFileSync("dist/" + page, "utf8")
-  writeFileSync("dist/" + page, text.replace(/\/([\w-]+\.(?:svg|webp|png|woff2))/g, (url, file) =>
+  writeFileSync("dist/" + page, text.replace(/\/([\w-]+\.(?:svg|webp|png|woff2|css|js))/g, (url, file) =>
     url + "?v=" + Bun.hash(readFileSync("dist/" + file)).toString(36)))
 }
