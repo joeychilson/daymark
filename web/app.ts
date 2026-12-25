@@ -2,7 +2,7 @@ import { startAuthentication, startRegistration } from "@simplewebauthn/browser"
 import { archived, firstDay, icons, scheduled, shift, startMonth, type Kind, type Data, type Log } from "../src/habits"
 import { $, amount, badge, brand, calendar, esc, icon } from "./pieces"
 import { display, frame, historyPage, pad, pages, settingsPage, todayPage, trendsPage, windowScene, type View } from "./pages"
-import { Failure, Journal, request } from "./sync"
+import { Failure, Journal, open, request } from "./sync"
 import * as sheets from "./sheets"
 
 const root = $("#app")
@@ -82,13 +82,12 @@ async function finishLeaving(saved?: Promise<void>) {
 async function start() {
   try {
     await leave()
-    const data = await request<Data>("data")
+    const data = await open()
     lastDay = data.today
     view = { tab: "today", day: lastDay, end: lastDay, range: 30, filter: "" }
     root.innerHTML = frame()
     drawn = ""
     journal = new Journal(data, { render, lock, offline })
-    await settle()
     navigate()
     if (view.tab === "today" && !reducedMotion.matches) react()
   } catch (e) {
@@ -96,13 +95,6 @@ async function start() {
     else root.innerHTML = `<main class="gate"><div class="brand">${brand}</div><h1>Can’t connect</h1>
       <p>Check your connection to open Daymark.</p><button class="primary" data-act="start">Try again</button></main>`
   }
-}
-
-// The day follows whichever device was opened last, so there's no time zone to set.
-async function settle() {
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
-  if (journal && journal.data.zone !== zone)
-    await journal.change({ type: "preferences", zone, sunday: journal.data.sunday }).catch(() => {})
 }
 
 function navigate() {
@@ -304,7 +296,7 @@ async function click(button: HTMLElement) {
     case "settings":
       location.hash = view.tab === "settings" ? back : "settings"
       return
-    case "week-start": return journal.change({ type: "preferences", zone: data.zone, sunday: !data.sunday })
+    case "week-start": return journal.change({ type: "preferences", sunday: !data.sunday })
     case "security": return show(sheets.security(await security().catch((e): undefined => {
       if (e instanceof Failure) throw e
     })), from)
@@ -343,8 +335,13 @@ async function click(button: HTMLElement) {
       input.value = button.dataset.value ?? String(Math.min(+input.max, Math.max(0, +input.value + Number(by))))
       return
     }
-    case "calendar": return show(sheets.garden(month(startMonth(view.tab === "history" ? view.end : view.day)), data.today))
-    case "month": return turn(button.dataset.month!)
+    case "calendar": {
+      const start = startMonth(view.tab === "history" ? view.end : view.day)
+      return show(sheets.garden(month(start), start, data.today))
+    }
+    case "month":
+      $<HTMLInputElement>("#month").value = button.dataset.month!
+      return turn(button.dataset.month!)
     case "day": return showDay(day)
     case "week":
       closeSheet()
@@ -413,7 +410,8 @@ async function submit(form: HTMLFormElement) {
     }
     case "entry": {
       const value = Number(field("value"))
-      if (value !== (activity(id).entries[day] ?? 0)) {
+      // A number nobody touched isn't an answer, so it can't undo a tap made elsewhere.
+      if (value !== Number($<HTMLInputElement>("#entry-total").defaultValue)) {
         await journal.change({ type: "log", id, day, value })
         bump(id, day)
         $("#reader").textContent = value ? "Entry saved." : "Entry cleared."
@@ -439,8 +437,13 @@ async function submit(form: HTMLFormElement) {
   closeSheet(from)
 }
 
+let tapped: { x: number, y: number, at: number, inside: boolean } | undefined
 document.addEventListener("click", e => {
-  const el = e.target as Element
+  const el = e.target as Element, last = tapped
+  tapped = { x: e.clientX, y: e.clientY, at: e.timeStamp, inside: sheet.contains(el) }
+  // The first half of a double tap can close a panel. The second never reaches the page behind it.
+  if (last?.inside && !tapped.inside && e.detail && tapped.at - last.at < 400 && Math.hypot(tapped.x - last.x, tapped.y - last.y) < 30)
+    return e.preventDefault()
   if (el.matches("#icons input")) {
     $("#name").removeAttribute("data-suggest")
     if (e.detail) showIcons(false)
@@ -625,6 +628,6 @@ window.addEventListener("offline", () => offline(true))
 window.addEventListener("storage", e => { if (journal && e.key === "leaving" && e.newValue) lock(e.newValue === "true") })
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) journal?.pause()
-  else void journal?.refresh().then(settle)
+  else void journal?.refresh()
 })
 void start()

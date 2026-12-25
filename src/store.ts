@@ -22,11 +22,6 @@ function clean(s: string, min: number, max: number) {
   return s.trim()
 }
 
-function isZone(zone: string) {
-  if (typeof zone !== "string" || zone.length > 80) return false
-  try { localDay(zone); return true } catch { return false }
-}
-
 export class Store {
   db: Database
   constructor(file: string) {
@@ -49,6 +44,13 @@ export class Store {
       ) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS receipts (op TEXT PRIMARY KEY, created INTEGER NOT NULL);
     `)
+  }
+
+  // The day belongs to whichever device opened the journal last.
+  follow(zone: string) {
+    if (typeof zone !== "string") return false
+    try { localDay(zone) } catch { return false }
+    return !!this.db.query("UPDATE settings SET zone = ?1, revision = revision + 1 WHERE zone IS NOT ?1").run(zone).changes
   }
 
   settings() {
@@ -95,8 +97,8 @@ export class Store {
 
   private apply(c: Change, today: string): { refresh?: boolean, amount?: number } {
     if (c.type === "preferences") {
-      requireThat(isZone(c.zone) && typeof c.sunday === "boolean", "Choose a time zone and first day of the week.")
-      this.db.query("UPDATE settings SET zone = ?, sunday = ?").run(c.zone, +c.sunday)
+      requireThat(typeof c.sunday === "boolean", "Choose the first day of the week.")
+      this.db.query("UPDATE settings SET sunday = ?").run(+c.sunday)
     } else if (c.type === "sort") {
       requireThat(Array.isArray(c.ids), "Invalid order.")
       c.ids.forEach((id, i) => this.db.query("UPDATE activities SET position = ? WHERE id = ?").run(i, id))

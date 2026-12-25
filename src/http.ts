@@ -64,7 +64,7 @@ export function app(store: Store, access: Access, origin: URL) {
     if (req.method === "GET" && (path === "/" || files.has(path))) {
       // A file asked for by version never changes.
       return new Response(Bun.file(path === "/" ? "dist/index.html" : "dist" + path),
-        search.startsWith("?v=") ? { headers: { "Cache-Control": "private, max-age=31536000, immutable" } } : {})
+        path !== "/" && search.startsWith("?v=") ? { headers: { "Cache-Control": "private, max-age=31536000, immutable" } } : {})
     }
     requireThat(path.startsWith("/api/"), "Not found.", 404)
     const site = req.headers.get("sec-fetch-site")
@@ -99,6 +99,9 @@ export function app(store: Store, access: Access, origin: URL) {
       }
     } else {
       switch (path) {
+        case "/api/open":
+          if (store.follow(body.zone)) notify()
+          return json(store.snapshot())
         case "/api/change": {
           const result = store.change(body.op, body.change)
           notify()

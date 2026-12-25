@@ -14,9 +14,9 @@ const owner = '<label>Owner key<input type="password" name="key" required autoco
 const submit = (label: string) => `<button class="primary wide" type="submit">${label}</button>`
 
 // The browser's own date picker lies over the month's name, for days further back than a few taps.
-export function garden(calendar: string, today: string) {
+export function garden(calendar: string, start: string, today: string) {
   return panel("Monthly garden", `<div class="garden">${calendar}
-    <input id="month" type="date" aria-label="Jump to a date" min="${firstDay}" max="${today}"></div>`)
+    <input id="month" type="date" aria-label="Jump to a date" value="${start}" min="${firstDay}" max="${today}"></div>`)
 }
 
 export function extra(day: string, list: Activity[]) {

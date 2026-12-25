@@ -120,7 +120,7 @@ export type Change = Log
   | ({ type: "save", id?: string } & Details & Plan)
   | { type: "archive" | "restore", id: string }
   | { type: "sort", ids: string[] }
-  | { type: "preferences", zone: string, sunday: boolean }
+  | { type: "preferences", sunday: boolean }
 
 export function nextValue(old: number, change: Log) {
   return "by" in change ? Math.max(0, old + change.by) : change.value

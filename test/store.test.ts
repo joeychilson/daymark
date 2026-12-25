@@ -17,7 +17,7 @@ const first = () => db.snapshot().activities[0]
 
 beforeEach(() => {
   db = new Store(":memory:")
-  run({ type: "preferences", zone: "America/Chicago", sunday: false })
+  db.follow("America/Chicago")
   today = db.settings().today
   yesterday = shift(today, -1)
   run({ ...walk, from: yesterday })
@@ -30,6 +30,11 @@ describe("dates", () => {
     expect(localDay("America/Chicago", new Date("2026-03-08T05:59:00Z"))).toBe("2026-03-07")
     expect(localDay("America/Chicago", new Date("2026-03-08T06:00:00Z"))).toBe("2026-03-08")
     expect(localDay("America/Chicago", new Date("2026-11-02T05:30:00Z"))).toBe("2026-11-01")
+  })
+  test("the day follows the last device to open the journal", () => {
+    for (const same of ["America/Chicago", "Nowhere/Special"]) expect(db.follow(same)).toBeFalse()
+    expect(db.follow("Pacific/Kiritimati")).toBeTrue()
+    expect(db.settings().today).toBe(localDay("Pacific/Kiritimati"))
   })
   test("crosses leap days, years, month ends and week boundaries", () => {
     expect(shift("2024-02-28", 1)).toBe("2024-02-29")

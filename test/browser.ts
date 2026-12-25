@@ -275,9 +275,14 @@ try {
   const cdp = await web.context().newCDPSession(web)
   for (const timezoneId of ["Pacific/Pago_Pago", "Pacific/Kiritimati", zone]) {
     await cdp.send("Emulation.setTimezoneOverride", { timezoneId })
-    // One trip is noticed on reopening the app, the next on coming back to it.
+    // One trip is noticed on reopening the app, the next on coming back to it before there's a connection.
     if (timezoneId.endsWith("Pago")) await web.reload()
-    else await web.evaluate(() => document.dispatchEvent(new Event("visibilitychange")))
+    else {
+      await web.context().setOffline(true)
+      await web.evaluate(() => document.dispatchEvent(new Event("visibilitychange")))
+      await web.locator(".offline:not([hidden])").waitFor()
+      await web.context().setOffline(false)
+    }
     await phone.locator(`[data-act=log][data-day="${localDay(timezoneId)}"]`).first().waitFor()
   }
   await phone.locator(".value").filter({hasText:"32 / 35"}).waitFor()

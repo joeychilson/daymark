@@ -17,6 +17,10 @@ export async function request<T = unknown>(path: string, body?: object): Promise
   return value
 }
 
+// Opening the journal, or coming back to it, moves it to this device's day, so there's no time zone to set.
+// Hearing from another device doesn't, or two in different places would keep moving it.
+export const open = () => request<Data>("open", { zone: Intl.DateTimeFormat().resolvedOptions().timeZone })
+
 type Update = { data: Data } | { revision: number, amount: number }
 type Hooks = {
   render: (changed?: Log, before?: number) => void
@@ -82,7 +86,7 @@ export class Journal {
   refresh(event?: Pick<Data, "revision" | "today">) {
     return this.queue(async () => {
       if (event && event.today === this.saved.today && event.revision === this.saved.revision) return
-      const next = await request<Data>("data")
+      const next = await (event ? request<Data>("data") : open())
       if (this.closed) return
       if (next.revision !== this.saved.revision || next.today !== this.saved.today) {
         this.saved = next

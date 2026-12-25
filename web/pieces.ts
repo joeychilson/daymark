@@ -1,4 +1,4 @@
-import { type Activity, type Data, daily, firstDay, icons, shift, span, startMonth, startWeek } from "../src/habits"
+import { type Activity, type Data, archived, daily, firstDay, icons, shift, span, startMonth, startWeek } from "../src/habits"
 
 export const $ = <T extends HTMLElement = HTMLElement>(selector: string, root: ParentNode = document) => root.querySelector<T>(selector)!
 export const esc = (s: string) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;")
@@ -78,8 +78,8 @@ export function calendar(month: string, selected: string, { today, sunday, activ
     </div></div>`
 }
 
-// A check-off only needs a tap. Before its first day, the panel says what an entry there does.
-export const entryAct = (a: Activity, day: string) => a.kind === "check" && day >= a.plans[0].from ? "log" : "entry"
+// A check-off only needs a tap. Before its first day or once archived, the panel says what a tap would do.
+export const entryAct = (a: Activity, day: string) => a.kind === "check" && !archived(a) && day >= a.plans[0].from ? "log" : "entry"
 
 export function dayNavigator(day: string, today: string) {
   return `<div class="date-nav">${round("day", "caret-left", "Previous day", `data-day="${shift(day, -1)}" ${day <= firstDay ? "disabled" : ""}`, 17)}
