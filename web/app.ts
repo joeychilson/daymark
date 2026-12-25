@@ -1,6 +1,6 @@
 import { startAuthentication, startRegistration } from "@simplewebauthn/browser"
 import { archived, firstDay, icons, scheduled, shift, startMonth, type Kind, type Data, type Log } from "../src/habits"
-import { $, amount, badge, brand, calendar, esc, hands, icon } from "./pieces"
+import { $, amount, badge, brand, calendar, esc, icon } from "./pieces"
 import { display, frame, historyPage, pad, pages, settingsPage, todayPage, trendsPage, windowScene, type View } from "./pages"
 import { Failure, Journal, request } from "./sync"
 import * as sheets from "./sheets"
@@ -15,7 +15,7 @@ let back = "today"
 let dragging = false
 let drawn = ""
 let toastTimer: ReturnType<typeof setTimeout>
-const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+const deviceZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)")
 const activity = (id: string) => journal!.data.activities.find(a => a.id === id)!
 
@@ -105,6 +105,7 @@ async function start() {
     root.innerHTML = frame()
     drawn = ""
     journal = new Journal(data, { render, lock, offline })
+    await settle()
     navigate()
     if (view.tab === "today" && !reducedMotion.matches) react()
   } catch (e) {
@@ -112,6 +113,13 @@ async function start() {
     else root.innerHTML = `<main class="gate"><div class="brand">${brand}</div><h1>Can’t connect</h1>
       <p>Check your connection to open Daymark.</p><button class="primary" data-act="start">Try again</button></main>`
   }
+}
+
+// The day follows whichever device was opened last, so there's no time zone to set.
+async function settle() {
+  const zone = deviceZone()
+  if (journal && journal.data.zone !== zone)
+    await journal.change({ type: "preferences", zone, sunday: journal.data.sunday }).catch(() => {})
 }
 
 function navigate() {
@@ -239,7 +247,7 @@ function show(html: string, from = opened()) {
   }
   sheet.scrollTop = 0
   if (matchMedia("(pointer:fine)").matches) {
-    const focus = $<HTMLInputElement>("#name, #entry-total, #city, input[name=label]", sheet)
+    const focus = $<HTMLInputElement>("#name, #entry-total, input[name=label]", sheet)
     focus?.focus({ preventScroll: true })
     focus?.select()
   }
@@ -297,7 +305,7 @@ async function click(button: HTMLElement) {
     await leave()
     const optionsJSON = await request<Parameters<typeof startAuthentication>[0]["optionsJSON"]>("challenge", {})
     const response = await startAuthentication({ optionsJSON })
-    await request("unlock", { response, challenge: optionsJSON.challenge, zone: deviceZone })
+    await request("unlock", { response, challenge: optionsJSON.challenge, zone: deviceZone() })
     return start()
   }
   if (!journal) return
@@ -308,12 +316,6 @@ async function click(button: HTMLElement) {
       location.hash = view.tab === "settings" ? back : "settings"
       return
     case "week-start": return journal.change({ type: "preferences", zone: data.zone, sunday: !data.sunday })
-    case "zones": return show(sheets.zones(data.zone, deviceZone))
-    case "zone": {
-      const zone = button.dataset.zone!
-      if (zone !== data.zone) await journal.change({ type: "preferences", zone, sunday: data.sunday })
-      return closeSheet(from)
-    }
     case "security": return show(sheets.security(await security().catch((e): undefined => {
       if (e instanceof Failure) throw e
     })), from)
@@ -387,14 +389,12 @@ async function submit(form: HTMLFormElement) {
   const mode = form.dataset.form
   if (mode === "owner") {
     await leave()
-    await request("owner", { key: field("key"), zone: deviceZone })
+    await request("owner", { key: field("key"), zone: deviceZone() })
     return start()
   }
   if (!journal) return
   const id = form.dataset.id ?? "", day = field("day"), from = opened()
   switch (mode) {
-    // Return picks the first city found.
-    case "zone": return $("#cities button")?.click()
     case "jump":
       if (view.tab === "history") showWeek(day)
       else showDay(day)
@@ -487,7 +487,6 @@ function inspectChart(input: HTMLInputElement) {
 document.addEventListener("input", e => {
   const input = e.target as HTMLInputElement
   if (input.id === "chart") inspectChart(input)
-  if (input.id === "city") $("#cities").innerHTML = sheets.cities(input.value, journal!.data.zone, deviceZone)
   if (input.id === "name" && input.hasAttribute("data-suggest")) {
     const choice = sheets.suggestIcon(input.value)
     const option = $<HTMLInputElement>(`[name=icon][value="${choice}"]`, sheet)
@@ -600,10 +599,7 @@ document.addEventListener("keydown", e => {
   ;[ids[index], ids[to]] = [ids[to], ids[index]]
   slide(() => sort(ids))
 })
-setInterval(() => {
-  if (journal) $("#hands")?.setAttribute("d", hands(journal.data.zone))
-  else void finishLeaving()
-}, 5000)
+setInterval(() => { if (!journal) void finishLeaving() }, 5000)
 
 let outside = false
 let held: { from: number, y: number, at: number, speed: number } | undefined
@@ -640,6 +636,6 @@ window.addEventListener("offline", () => offline(true))
 window.addEventListener("storage", e => { if (journal && e.key === "leaving" && e.newValue) lock(e.newValue === "true") })
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) journal?.pause()
-  else void journal?.refresh()
+  else void journal?.refresh().then(settle)
 })
 void start()

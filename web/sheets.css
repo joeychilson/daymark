@@ -38,12 +38,6 @@ p+.option{margin-top:12px}
 }
 .option>svg:last-child,.manage-row>.text-action{margin-left:auto}
 .option:active:not(:disabled){translate:0 3px;transform:none;box-shadow:none}
-/* Always five rows tall, so the sheet stays put while someone types. */
-#cities{display:grid;grid-auto-rows:50px;height:258px;margin-top:12px;padding:4px;border-radius:11px;background:var(--tint)}
-#cities button{justify-content:space-between;padding:0 12px;border-radius:8px;text-align:left;font-size:16px;font-weight:650}
-#cities small{display:block;font-size:13px;line-height:1.25}
-#cities time{font:20px/1 LCD,monospace;white-space:nowrap}
-#cities p{padding:14px 12px}
 .manage-row{gap:8px}
 .manage-row .name{font-size:16px}
 .manage-row .name small{font-size:13px}
@@ -105,14 +99,13 @@ fieldset label:has(:is([type=radio],[type=checkbox]):focus-visible){outline:2px 
   flex:1;border-radius:8px;min-height:38px;font-size:14px;font-weight:670;padding:6px 0;line-height:1.2
 }
 .segment label{gap:5px}
-.days label:has(:checked),.segment :is(button[aria-pressed=true],label:has(:checked)),#cities [aria-current]{
+.days label:has(:checked),.segment :is(button[aria-pressed=true],label:has(:checked)){
   background:#2c2c2d;color:#ffdb90
 }
 .days label:has(:checked):after,.segment :is(button[aria-pressed=true],label:has(:checked)):after{
   content:"";position:absolute;bottom:3px;width:9px;height:2px;background:#ffd26e;box-shadow:0 0 4px #ff9435
 }
 .segment button{position:relative}
-#cities [aria-current] small{color:#ffffffb0}
 .error:not(:empty){display:block;color:var(--negative);font-size:14px;margin-top:15px}
 .adjust{gap:12px;justify-content:space-between}
 .adjust #entry-total{text-align:center;font:31px/1 LCD,monospace;padding:7px}
@@ -121,7 +114,7 @@ fieldset label:has(:is([type=radio],[type=checkbox]):focus-visible){outline:2px 
 .entry-stats small{display:block;margin-bottom:2px}
 @media(hover:hover){
   .option:hover{filter:brightness(1.05)}
-  #cities button:not([aria-current]):hover,#icons label:hover,.days label:not(:has(:checked)):hover,.segment :is(button:not([aria-pressed=true]),label:not(:has(:checked))):hover{background:var(--tint)}
+  #icons label:hover,.days label:not(:has(:checked)):hover,.segment :is(button:not([aria-pressed=true]),label:not(:has(:checked))):hover{background:var(--tint)}
   :is(.top,.sheet-top,.adjust) .round:enabled:hover{box-shadow:inset 0 0 0 30px var(--tint)}
   .colors label:hover span{filter:brightness(1.1)}
 }

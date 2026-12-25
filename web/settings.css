@@ -3,20 +3,16 @@
 .ledge{background:url("/wall-day.webp") 100% 80%/cover}
 /* The clip keeps the empty space around the cat from taking presses meant for its neighbour. */
 .setup .cat{left:auto;right:-1%;height:64%;transform-origin:50% 100%;clip-path:inset(0 0 0 6.5%)}
-.things{position:absolute;inset:auto 26% 4% 1%;height:72%;display:grid;grid:minmax(0,1fr)/repeat(4,minmax(0,1fr))}
+.things{position:absolute;inset:auto 26% 4% 1%;height:72%;display:grid;grid:minmax(0,1fr)/repeat(3,minmax(0,1fr))}
 .things>*{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-width:0;cursor:pointer}
 .things>*>svg{width:calc(100% - 12px);min-height:0;flex:0 1 auto;filter:drop-shadow(1px 3px #391b1a4d);transition:translate .1s steps(2)}
 .things rect{fill:#dcc79c}
 .things .weekend{fill:#e79a7c}
 .things .today{fill:#252a44}
-.things path{fill:#252a44}
-.things .hours{fill:#c39a63}
 .tag{
   flex:none;max-width:calc(100% + 6px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;position:relative;margin:-5px 0 4px;padding:3px 7px 2px;text-align:center;
   background:#253745;color:#eef5dc;border-bottom:3px solid #14212b;font:24px/1 LCD,monospace;text-transform:uppercase
 }
-/* A city can take two lines. */
-[data-act=zones] .tag{white-space:normal}
 .things>:active{transform:none}
 .things>:active>svg{translate:0 2px}
 .things>:active .tag{border-bottom-width:1px;translate:0 2px}
@@ -47,9 +43,6 @@
 }
 @media(min-width:721px) and (max-width:999px){.arrange:has(>:nth-child(3)){grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(min-width:721px) and (max-width:999px){.things{right:18%}}
-/* At the top of a phone, so the keyboard doesn't cover the cities. */
-@media(max-width:720px){dialog:has(#city){margin-block:max(56px,env(safe-area-inset-top)) auto}}
-@media(max-width:600px){dialog:has(#city){margin-bottom:0;height:calc(100dvh - max(56px,env(safe-area-inset-top)))}}
 @media(max-width:510px){
   .setup .hud{padding-left:11px}
   .things>*>svg{width:calc(100% - 7px)}

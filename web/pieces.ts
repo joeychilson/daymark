@@ -51,16 +51,6 @@ export function unit(a: Activity) {
 export function amount(a: Activity, n: number) {
   return a.kind === "check" ? (n ? "Done" : "Not done") : (n.toLocaleString("en-US") + " " + unit(a)).trim()
 }
-// "America/Argentina/Buenos_Aires" is Buenos Aires.
-export const city = (zone: string) => zone.split("/").at(-1)!.replaceAll("_"," ")
-export const clock = (timeZone: string) => new Date().toLocaleTimeString("en-US", { timeZone, hour: "numeric", minute: "2-digit" })
-// Drawn one pixel at a time, so the hands match the clock they're on.
-export function hands(timeZone: string) {
-  const [hour, minute] = new Date().toLocaleTimeString("en-GB", { timeZone, hour: "2-digit", minute: "2-digit" }).split(":").map(Number)
-  const hand = (turn: number, length: number) => Array.from({ length }, (_, i) =>
-    `M${Math.round(21 + i * Math.sin(turn * 2 * Math.PI))} ${Math.round(25 - i * Math.cos(turn * 2 * Math.PI))}h2v2h-2z`).join("")
-  return hand(minute / 60, 12) + hand((hour + minute / 60) / 12, 8)
-}
 export const dayCount = (n: number) => n + (n === 1 ? " day" : " days")
 
 export function calendar(month: string, selected: string, { today, sunday, activities }: Data) {

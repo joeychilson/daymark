@@ -2,7 +2,7 @@ import {
   activePlan, archived, daily, firstDay, met, planAt, scheduled, shift, span, startMonth, startWeek, streaks, totals,
   type Activity, type Data, type Kind,
 } from "../src/habits"
-import { amount, badge, brand, city, dayCount, dayNavigator, esc, hands, icon, level, plant, round, unit, when } from "./pieces"
+import { amount, badge, brand, dayCount, dayNavigator, esc, icon, level, plant, round, unit, when } from "./pieces"
 
 export const pages = { today: "Today", history: "History", trends: "Trends" }
 export type View = {
@@ -250,14 +250,13 @@ const month = ({ today, sunday }: Data) => span(startWeek(startMonth(today), sun
   day.slice(0,7) === today.slice(0,7) ? `<rect x="${6 + i % 7 * 4}" y="${16 + Math.floor(i / 7) * 4}" width="3" height="3" class="${day === today ? "today" : new Date(day).getUTCDay() % 6 ? "" : "weekend"}"/>` : "").join("")
 
 export function settingsPage(data: Data) {
-  const { activities, zone, sunday } = data
+  const { activities, sunday } = data
   const current = activities.filter(a => !archived(a)), hidden = activities.filter(archived)
   return `<div class="deck"><h1 class="sr">Settings</h1><div class="bezel"><div class="glass setup">
     <div class="hud">Settings${current.length ? "" : "<span>Pick an activity</span>"}</div>
     <div class="room">
       <div class="wall ledge"><div class="things">
         <button data-act="week-start" title="Change the first day of the week" aria-label="Weeks start on ${sunday ? "Sunday. Change to Monday" : "Monday. Change to Sunday"}">${thing(0, sunday ? "Sun first" : "Mon first", month(data))}</button>
-        <button data-act="zones" title="Change the time zone" aria-label="Time zone: ${esc(city(zone))}">${thing(1, esc(city(zone)), `<path class="hours" d="M21 12h2v2h-2zM21 38h2v2h-2zM8 25h2v2h-2zM34 25h2v2h-2z"/><path id="hands" d="${hands(zone)}"/>`)}</button>
         <button data-act="security">${thing(2, "Security")}</button>
         <button data-act="download">${thing(3, "Export")}</button>
       </div></div>

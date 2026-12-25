@@ -3,8 +3,7 @@ import {
   type Activity, type Data, type Kind,
 } from "../src/habits"
 import { starters } from "./pages"
-import { places } from "./places"
-import { badge, calendar, charm, city, clock, dateInput, dayCount, esc, icon, round, unit, when } from "./pieces"
+import { badge, calendar, charm, dateInput, dayCount, esc, icon, round, unit, when } from "./pieces"
 
 export function panel(title: string, body: string, extra = "") {
   return `<div class="sheet-top">${extra}<h2 id="sheet-title" tabindex="-1" autofocus>${esc(title)}</h2>${round("close","x","Close")}</div>
@@ -23,18 +22,6 @@ export function pickDate(data: Data, day: string, month: string) {
 
 export function jumpDate(day: string, today: string, history: boolean) {
   return panel("Jump to date", `<form data-form="jump">${dateInput(day, today, history ? "Week ending" : "Date")}${submit(history ? "View week" : "View day")}</form>`)
-}
-
-export function cities(query: string, current: string, device: string) {
-  return places(query, current, device).map(({ name, zone }) => {
-    const note = zone === device && zone !== current && !query ? "This device’s time zone" : name === city(zone) ? "" : city(zone) + " time"
-    return `<button type="button" data-act="zone" data-zone="${esc(zone)}" ${zone === current ? 'aria-current="true"' : ""}>
-      <span>${esc(name)}${note ? `<small>${esc(note)}</small>` : ""}</span><time>${clock(zone)}</time></button>`
-  }).join("") || "<p>Can’t find that one. Try the nearest big city.</p>"
-}
-export function zones(current: string, device: string) {
-  return panel("Time zone", `<form data-form="zone"><input id="city" type="text" placeholder="Find a city" aria-label="Find a city" autocomplete="off" spellcheck="false" enterkeyhint="done"></form>
-    <div id="cities">${cities("", current, device)}</div>`)
 }
 
 export function extra(day: string, list: Activity[]) {
