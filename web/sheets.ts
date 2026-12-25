@@ -67,7 +67,7 @@ export function editor(data: Data, start: string, activity?: Activity, starter?:
   const days = plan?.days ?? week
   const order = data.sunday ? [0, ...week.slice(0,6)] : week
   return panel(activity ? "Edit activity" : "New activity", `
-    <form data-form="edit" data-id="${activity?.id ?? ""}" data-version="${activity?.version ?? ""}" autocomplete="off">
+    <form data-form="edit" data-id="${activity?.id ?? ""}" autocomplete="off">
       <div class="pad model ${item.color}">
         <button type="button" data-act="icons" aria-label="Choose icon" aria-expanded="false" aria-controls="icons">
           ${badge(item)}${icon("pencil-simple",14)}</button>
@@ -97,7 +97,7 @@ export function entry(a: Activity, day: string, today: string) {
   const goal = planAt(a,day).goal, value = a.entries[day] ?? 0
   const { current, best } = streaks(a, day, today)
   const check = a.kind === "check"
-  return panel(a.name, `<form data-form="entry" data-id="${a.id}" data-expected="${value}" class="${a.color}">
+  return panel(a.name, `<form data-form="entry" data-id="${a.id}" class="${a.color}">
     ${dateInput(day, today, "Date")}
     ${day < a.plans[0].from ? "<p class='hint'>Adding an entry moves the start date back to this day.</p>" :
       !scheduled(a, day) ? "<p class='hint'>This is an extra entry. It won’t affect your streak.</p>" : ""}

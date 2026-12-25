@@ -14,7 +14,6 @@ export type Plan = { from: string, days: number[], goal: number }
 export type Details = { name: string, icon: string, color: string, kind: Kind, step: number, unit: string }
 export type Activity = Details & {
   id: string
-  version: number
   plans: Plan[]
   entries: Record<string, number>
 }
@@ -115,11 +114,11 @@ export function streaks(a: Activity, day: string, today: string) {
 }
 
 export type Log = { type: "log", id: string, day: string } &
-  ({ by: number } | { value: number, expected: number })
+  ({ by: number } | { value: number })
 
 export type Change = Log
-  | ({ type: "save", id?: string, version?: number } & Details & Plan)
-  | { type: "archive" | "restore", id: string, version: number }
+  | ({ type: "save", id?: string } & Details & Plan)
+  | { type: "archive" | "restore", id: string }
   | { type: "sort", ids: string[] }
   | { type: "preferences", zone: string, sunday: boolean }
 

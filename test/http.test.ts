@@ -70,7 +70,7 @@ test("the same owner gets persistent history after a restart and a key rotation 
   const save = { type:"save", name:"Shower", kind:"check", icon:"shower", color:"blue", unit:"", days:week, step:1, goal:1, from:today }
   expect((await call("/api/change", cookie, {op:crypto.randomUUID(),change:save})).status).toBe(200)
   const { id } = store.snapshot().activities[0]
-  const change = {type:"log", id, day:today, expected:0, value:1}
+  const change = {type:"log", id, day:today, value:1}
   await call("/api/change",cookie,{op:crypto.randomUUID(),change})
   store.db.close()
   open()

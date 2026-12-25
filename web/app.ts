@@ -29,7 +29,7 @@ function message(text: string) {
 // The panel on screen. A slow answer passes the one it came from, so it never closes or replaces a panel opened since.
 const opened = () => sheet.open && sheet.firstElementChild
 
-function report(error: unknown, from = opened()) {
+function report(error: unknown) {
   if (error instanceof Failure && error.status === 401) return lock(error.passkey)
   const text = error instanceof Failure ? error.message :
     error instanceof DOMException || (error instanceof Error && error.name === "WebAuthnError") ?
@@ -38,22 +38,6 @@ function report(error: unknown, from = opened()) {
   const target = $(".error", sheet.open ? sheet : root)
   if (!target) return message(text)
   target.textContent = text
-  const form = $<HTMLFormElement>('form[data-form=entry], form[data-form=edit]', sheet)
-  if (error instanceof Failure && error.status === 409 && form && opened() === from) {
-    const reload = document.createElement("button")
-    reload.className = "text-action wide"
-    reload.textContent = "Review latest version"
-    reload.onclick = async () => {
-      await journal?.refresh()
-      if (!form.isConnected || !journal) return
-      const a = activity(form.dataset.id!)
-      if (form.dataset.form === "entry")
-        show(sheets.entry(a, $<HTMLInputElement>("[name=day]", form).value, journal.data.today))
-      else if (archived(a)) closeSheet()
-      else show(sheets.editor(journal.data, journal.data.today, a))
-    }
-    target.append(reload)
-  }
   target.scrollIntoView({ block: "nearest" })
 }
 
@@ -138,7 +122,7 @@ function navigate() {
   if (wall && $(".wall") && wall !== $(".wall") && !reducedMotion.matches) follow(wall, from)
 }
 
-function render(log?: Log) {
+function render(log?: Log, before = 0) {
   if (!journal || dragging) return
   const data = journal.data
   if (lastDay !== data.today) {
@@ -184,7 +168,7 @@ function render(log?: Log) {
     row.animate([{ translate:"0 4px" }, { translate:"0 0",offset:.74 }, {}],{ duration:160 })
     if (oldLevel) $(".level rect",row).animate([{ width:oldLevel }, {}],{ duration:220, easing:"ease-out" })
   }
-  if (("by" in log ? log.by : log.value - log.expected) <= 0) return
+  if ((changed.entries[log.day] ?? 0) <= before) return
   const { cat, clip } = react(changed.icon)
   // The tap that finishes the day ends with a wave and a heart.
   if (cat.dataset.pose === "happy" && oldPose !== "happy") clip.onfinish = () => { if (cat.isConnected) react() }
@@ -336,7 +320,7 @@ async function click(button: HTMLElement) {
       return finishLeaving(saved)
     }
     case "archive": case "restore": {
-      await journal.change({ type: act, id, version: activity(id).version })
+      await journal.change({ type: act, id })
       closeSheet(from)
       message(act === "archive" ? "Archived. Your history is saved." : "Activity restored.")
       return
@@ -373,8 +357,7 @@ async function click(button: HTMLElement) {
       break
     case "log": {
       const a = activity(id)
-      const expected = a.entries[day] ?? 0
-      const edit = by ? { by: Number(by) } : { expected, value: expected ? 0 : 1 }
+      const edit = by ? { by: Number(by) } : { value: a.entries[day] ? 0 : 1 }
       const saved = journal.change({ type: "log", id, day, ...edit })
       $("#reader").innerHTML = esc(a.name) + ", " + amount(a, activity(id).entries[day] ?? 0)
       return saved
@@ -403,7 +386,7 @@ async function submit(form: HTMLFormElement) {
       const days = data.getAll("days").map(Number)
       if (!days.length) throw new Failure("Choose at least one day.", 400)
       await journal.change({
-        type: "save", id: id || undefined, version: Number(form.dataset.version), name: field("name"), kind: field("kind") as Kind,
+        type: "save", id: id || undefined, name: field("name"), kind: field("kind") as Kind,
         // A key that's only checked off has no numbers to fill in.
         icon: field("icon"), color: field("color"), unit: field("unit"), goal: Number(field("goal") || 1), step: Number(field("step") || 1), from: field("from") || journal.data.today, days,
       })
@@ -418,9 +401,9 @@ async function submit(form: HTMLFormElement) {
       break
     }
     case "entry": {
-      const value = Number(field("value")), expected = Number(form.dataset.expected)
-      if (value !== expected) {
-        await journal.change({ type: "log", id, day, value, expected })
+      const value = Number(field("value"))
+      if (value !== (activity(id).entries[day] ?? 0)) {
+        await journal.change({ type: "log", id, day, value })
         const changed = $(`.cell[data-id="${id}"][data-day="${day}"] span`)
         if (changed && !reducedMotion.matches) changed.animate(
           [{ transform: "scale(.9)" }, { transform: "scale(1.12)" }, { transform: "none" }], { duration: 260 })
@@ -464,8 +447,7 @@ document.addEventListener("click", e => {
   const button = el.closest<HTMLElement>("[data-act]")
   if (button && !button.matches(":disabled")) {
     e.preventDefault()
-    const from = opened()
-    click(button).catch(error => report(error, from))
+    click(button).catch(report)
   }
 })
 document.addEventListener("submit", e => {
@@ -473,8 +455,7 @@ document.addEventListener("submit", e => {
   const form = e.target as HTMLFormElement
   if (form.ariaBusy === "true") return
   form.ariaBusy = "true"
-  const from = opened()
-  submit(form).catch(error => report(error, from)).finally(() => { form.ariaBusy = null })
+  submit(form).catch(report).finally(() => { form.ariaBusy = null })
 })
 function inspectChart(input: HTMLInputElement) {
   const bars = document.querySelectorAll<HTMLElement>(".bar")

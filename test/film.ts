@@ -8,7 +8,7 @@ const { origin, store, server } = preview({signIn:true})
 const {today, activities} = store.snapshot()
 for (const [icon, value] of [["drop",7],["book-open-text",10]] as const) {
   const a = activities.find(a => a.icon === icon)!
-  store.change(crypto.randomUUID(), {type:"log",id:a.id,day:today,expected:a.entries[today],value})
+  store.change(crypto.randomUUID(), {type:"log",id:a.id,day:today,value})
 }
 const browser = await chromium.launch({channel:"chrome"})
 const desktop = await browser.newPage({viewport:{width:1320,height:900}})

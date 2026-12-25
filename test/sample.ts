@@ -23,7 +23,7 @@ export function sample(store: Store) {
     for (let n = 0; n <= count; n++) {
       const logged = n < missed || n % 7 === 2 || n % 14 === 7 || (n > missed && random() > .23 + i * .08)
       const amount = !n ? value : logged ? goal : random() < .6 ? Math.floor(goal * random()) : 0
-      if (amount) store.change(crypto.randomUUID(), { type: "log", id, day: shift(today,-n), value: amount, expected: 0 })
+      if (amount) store.change(crypto.randomUUID(), { type: "log", id, day: shift(today,-n), value: amount })
     }
   })
 }

@@ -19,7 +19,7 @@ export async function request<T = unknown>(path: string, body?: object): Promise
 
 type Update = { data: Data } | { revision: number, amount: number }
 type Hooks = {
-  render: (changed?: Log) => void
+  render: (changed?: Log, before?: number) => void
   lock: (passkey: boolean) => void
   offline: (waiting: boolean) => void
 }
@@ -116,9 +116,10 @@ export class Journal {
     if (!navigator.onLine) return Promise.reject(new Failure("Reconnect to save changes.", 0))
     const instant = change.type === "log" || change.type === "sort"
     if (instant) {
+      const before = change.type === "log" ? this.data.activities.find(a => a.id === change.id)!.entries[change.day] : 0
       this.pending.push(change)
       this.paint()
-      this.hooks.render(change.type === "log" ? change : undefined)
+      this.hooks.render(change.type === "log" ? change : undefined, before)
     }
     return this.queue(async () => {
       const body = { op: crypto.randomUUID(), change, revision: this.saved.revision }

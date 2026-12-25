@@ -12,7 +12,7 @@ let today: string
 let yesterday: string
 let id: string
 const run = (change: Change) => db.change(crypto.randomUUID(), change)
-const record = (day: string, value: number, expected = 0) => run({ type: "log", day, id, value, expected })
+const record = (day: string, value: number) => run({ type: "log", day, id, value })
 const first = () => db.snapshot().activities[0]
 
 beforeEach(() => {
@@ -72,14 +72,14 @@ describe("history", () => {
   test("preserves past goals, updates the current one, and counts over-goal totals", () => {
     record(yesterday, 20)
     record(today, 35)
-    run({ ...walk, id, from: today, goal: 40, version: first().version })
+    run({ ...walk, id, from: today, goal: 40 })
     const a = first()
     expect(planAt(a, yesterday).goal).toBe(20)
     expect(planAt(a, today).goal).toBe(40)
     expect(totals([a], [yesterday, today])).toEqual({ value: 55, done: 1, total: 2, percent: 50 })
-    record(today, 55, 35)
+    record(today, 55)
     expect(streaks(first(), today, today)).toEqual({ current: 2, best: 2 })
-    record(yesterday, 0, 20)
+    record(yesterday, 0)
     expect(streaks(first(), today, today).current).toBe(1)
     expect(first().entries[yesterday]).toBeUndefined()
   })
@@ -96,22 +96,25 @@ describe("history", () => {
     expect(scheduled(first(), before)).toBeFalse()
     record(before, 30)
     expect(scheduled(first(), before)).toBeTrue()
-    run({ type: "archive", id, version: first().version })
+    run({ type: "archive", id })
     expect(archived(first())).toBeTrue()
     expect(scheduled(first(), today)).toBeFalse()
-    run({ type: "restore", id, version: first().version })
+    run({ type: "restore", id })
     expect(archived(first())).toBeFalse()
     expect(first().entries[before]).toBe(30)
     expect(first().plans).toHaveLength(1)
   })
-  test("no silent unit changes or conflicting edits", () => {
+  test("no silent unit changes, and the last save wins", () => {
     record(today, 10)
-    const edit = { ...walk, id, from: today, version: first().version }
+    const edit = { ...walk, id, from: today }
     expect(() => run({ ...edit, kind: "count" })).toThrow()
     run({ ...edit, name: "Walk" })
-    expect(() => run(edit)).toThrow()
-    expect(() => record(today, 11)).toThrow()
-    expect(first().entries[today]).toBe(10)
+    run(edit)
+    record(today, 11)
+    expect(first().name).toBe(walk.name)
+    expect(first().entries[today]).toBe(11)
+    for (const type of ["archive", "archive", "restore", "restore"] as const) run({ type, id })
+    expect(first().plans).toHaveLength(1)
   })
   test("two additions both count, a replay counts once, and invalid changes roll back", () => {
     const op = crypto.randomUUID()
@@ -122,12 +125,12 @@ describe("history", () => {
     expect(first().entries[today]).toBe(20)
     expect(db.settings().revision).toBe(3)
     expect(() => run({ ...add, by: 0.1 })).toThrow()
-    expect(() => record(today, -1, 20)).toThrow()
+    expect(() => record(today, -1)).toThrow()
     expect(db.settings().revision).toBe(3)
     expect(first().entries[today]).toBe(20)
   })
   test("checkmarks are binary, metadata and amounts are validated", () => {
-    run({ ...walk, from: today, id, version: 1, kind: "check" })
+    run({ ...walk, from: today, id, kind: "check" })
     expect(first().plans.at(-1)!.goal).toBe(1)
     expect(() => record(today, 2)).toThrow()
     expect(() => run({ type:"log", id, day: today, by: 1 })).toThrow()

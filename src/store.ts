@@ -27,8 +27,6 @@ export function isZone(zone: string) {
   try { localDay(zone); return true } catch { return false }
 }
 
-const conflict = "This changed on another device. Check the latest value and try again."
-
 export class Store {
   db: Database
   constructor(file: string) {
@@ -83,7 +81,7 @@ export class Store {
     return JSON.parse(row.details)
   }
 
-  // Store clicks and their receipts together, so retrying after a lost response never adds twice.
+  // One person uses this, so the last save wins. Store clicks and their receipts together, so retrying after a lost response never adds twice.
   change(op: string, c: Change) {
     requireThat(typeof op === "string" && /^[0-9a-f-]{36}$/.test(op), "Missing change ID.")
     requireThat(c && typeof c === "object", "Invalid change.")
@@ -93,19 +91,18 @@ export class Store {
       this.db.query("DELETE FROM receipts WHERE created < ?").run(now - 86400000)
       if (!this.db.query("INSERT OR IGNORE INTO receipts VALUES (?, ?)").run(op, now).changes)
         return { revision, refresh: true }
-      const result = this.apply(c, today, revision + 1)
+      const result = this.apply(c, today)
       this.db.run("UPDATE settings SET revision = revision + 1")
       return { revision: revision + 1, ...result }
     }).immediate()
   }
 
-  private apply(c: Change, today: string, version: number): { refresh?: boolean, amount?: number } {
+  private apply(c: Change, today: string): { refresh?: boolean, amount?: number } {
     if (c.type === "preferences") {
       requireThat(isZone(c.zone) && typeof c.sunday === "boolean", "Choose a time zone and first day of the week.")
       this.db.query("UPDATE settings SET zone = ?, sunday = ?").run(c.zone, +c.sunday)
     } else if (c.type === "sort") {
-      const all = this.db.query<{ id: string }, []>("SELECT id FROM activities").all()
-      requireThat(Array.isArray(c.ids) && c.ids.length === all.length && all.every(a => c.ids.includes(a.id)), conflict, 409)
+      requireThat(Array.isArray(c.ids), "Invalid order.")
       c.ids.forEach((id, i) => this.db.query("UPDATE activities SET position = ? WHERE id = ?").run(i, id))
     } else if (c.type === "log") {
       const a = this.activity(c.id)
@@ -114,21 +111,19 @@ export class Store {
         "SELECT amount FROM entries WHERE id = ? AND day = ?"
       ).get(a.id, c.day)?.amount ?? 0
       if ("by" in c) requireThat(a.kind !== "check" && integer(c.by, -999999), "Invalid increment.")
-      else requireThat(old === c.expected, conflict, 409)
       const amount = nextValue(old, c)
       requireThat(integer(amount, 0, a.kind === "check" ? 1 : 999999), "That amount is out of range.")
       if (amount) {
         this.db.query("INSERT OR REPLACE INTO entries VALUES (?, ?, ?)").run(a.id, c.day, amount)
         if (c.day < a.plans[0].from) {
           a.plans[0].from = c.day
-          this.save({ ...a, version })
+          this.save(a)
           return { refresh: true }
         }
       } else this.db.query("DELETE FROM entries WHERE id = ? AND day = ?").run(a.id, c.day)
       return { amount }
     } else if (c.type === "save") {
       const old = c.id === undefined ? null : this.activity(c.id)
-      requireThat(!old || (old.version === c.version && !archived(old)), conflict, 409)
       requireThat(kinds.includes(c.kind) && colors.includes(c.color) && icons.includes(c.icon), "Choose a type, icon and color.")
       requireThat(!old || old.kind === c.kind || !this.db.query("SELECT 1 FROM entries WHERE id = ? LIMIT 1").get(old.id),
         "Activities with entries keep their tracking type.")
@@ -140,16 +135,16 @@ export class Store {
       this.save({
         id: old?.id ?? crypto.randomUUID(), name: clean(c.name, 1, 60), color: c.color, icon: c.icon,
         kind: c.kind, unit: c.kind === "count" ? clean(c.unit, 0, 18) : "", step: c.kind === "check" ? 1 : c.step,
-        version, plans: updatePlan(old?.plans ?? [], plan),
+        plans: updatePlan(old?.plans ?? [], plan),
       })
     } else if (c.type === "archive" || c.type === "restore") {
       const a = this.activity(c.id)
       const removing = c.type === "archive"
-      requireThat(a.version === c.version && archived(a) !== removing, conflict, 409)
+      if (archived(a) === removing) return { refresh: true }
       const plan = activePlan(a)
       const next = { ...plan, from: today, days: removing ? [] : plan.days }
       const plans = removing ? [...a.plans, next] : updatePlan(a.plans, next)
-      this.save({ ...a, plans, version })
+      this.save({ ...a, plans })
     } else throw new Problem("Unknown change.")
     return { refresh: true }
   }
