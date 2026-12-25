@@ -15,7 +15,6 @@ let back = "today"
 let dragging = false
 let drawn = ""
 let toastTimer: ReturnType<typeof setTimeout>
-const deviceZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)")
 const activity = (id: string) => journal!.data.activities.find(a => a.id === id)!
 
@@ -101,7 +100,7 @@ async function start() {
 
 // The day follows whichever device was opened last, so there's no time zone to set.
 async function settle() {
-  const zone = deviceZone()
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
   if (journal && journal.data.zone !== zone)
     await journal.change({ type: "preferences", zone, sunday: journal.data.sunday }).catch(() => {})
 }
@@ -295,7 +294,7 @@ async function click(button: HTMLElement) {
     await leave()
     const optionsJSON = await request<Parameters<typeof startAuthentication>[0]["optionsJSON"]>("challenge", {})
     const response = await startAuthentication({ optionsJSON })
-    await request("unlock", { response, challenge: optionsJSON.challenge, zone: deviceZone() })
+    await request("unlock", { response, challenge: optionsJSON.challenge })
     return start()
   }
   if (!journal) return
@@ -388,7 +387,7 @@ async function submit(form: HTMLFormElement) {
   const mode = form.dataset.form
   if (mode === "owner") {
     await leave()
-    await request("owner", { key: field("key"), zone: deviceZone() })
+    await request("owner", { key: field("key") })
     return start()
   }
   if (!journal) return

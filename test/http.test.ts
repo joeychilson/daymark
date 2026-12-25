@@ -35,7 +35,7 @@ function call(path: string, cookie = "", body?: object, headers?: Record<string,
   return handle(req, { timeout() {} } as unknown as Bun.Server<undefined>)
 }
 async function signIn() {
-  const r = await call("/api/owner", "", { key, zone: "America/Chicago" })
+  const r = await call("/api/owner", "", { key })
   expect(r.status).toBe(200)
   const cookie = r.headers.get("set-cookie")!
   for (const attr of ["__Host-daymark=", "Secure", "HttpOnly", "SameSite=Strict", "Path=/"]) expect(cookie).toContain(attr)
@@ -76,7 +76,6 @@ test("the same owner gets persistent history after a restart and a key rotation 
   open()
   const result = await (await call("/api/data",cookie)).json()
   expect(result.activities[0].entries[today]).toBe(1)
-  expect(result.zone).toBe("America/Chicago")
   store.db.close()
   open(randomBytes(32).toString("hex"))
   expect((await call("/api/data",cookie)).status).toBe(401)

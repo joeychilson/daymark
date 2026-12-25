@@ -27,7 +27,7 @@ export function preview({ port = 0, empty = false, signIn = false } = {}) {
   const origin = new URL("http://localhost:" + server.port)
   const access = new Access(store.db, owner, origin)
   if (!empty) {
-    store.setInitialZone(Intl.DateTimeFormat().resolvedOptions().timeZone)
+    store.change(crypto.randomUUID(), { type: "preferences", zone: Intl.DateTimeFormat().resolvedOptions().timeZone, sunday: false })
     sample(store)
   }
   handle = app(store, access, origin)

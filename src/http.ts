@@ -85,7 +85,6 @@ export function app(store: Store, access: Access, origin: URL) {
       if (path === "/api/owner" || path === "/api/unlock") {
         const cookie = path === "/api/owner" ? access.login(body.key, session)
           : await access.authenticate(body.challenge, body.response, session)
-        store.setInitialZone(body.zone)
         return json({ ok: true }, cookie)
       }
       if (path === "/api/challenge") return json(await access.startAuthentication())

@@ -17,7 +17,7 @@ const first = () => db.snapshot().activities[0]
 
 beforeEach(() => {
   db = new Store(":memory:")
-  db.setInitialZone("America/Chicago")
+  run({ type: "preferences", zone: "America/Chicago", sunday: false })
   today = db.settings().today
   yesterday = shift(today, -1)
   run({ ...walk, from: yesterday })
@@ -26,12 +26,10 @@ beforeEach(() => {
 afterEach(() => db.db.close())
 
 describe("dates", () => {
-  test("uses one home zone even across spring forward, fall back, or travel", () => {
+  test("the day turns at local midnight across spring forward and fall back", () => {
     expect(localDay("America/Chicago", new Date("2026-03-08T05:59:00Z"))).toBe("2026-03-07")
     expect(localDay("America/Chicago", new Date("2026-03-08T06:00:00Z"))).toBe("2026-03-08")
     expect(localDay("America/Chicago", new Date("2026-11-02T05:30:00Z"))).toBe("2026-11-01")
-    db.setInitialZone("Asia/Tokyo")
-    expect(db.settings().zone).toBe("America/Chicago")
   })
   test("crosses leap days, years, month ends and week boundaries", () => {
     expect(shift("2024-02-28", 1)).toBe("2024-02-29")
@@ -123,10 +121,10 @@ describe("history", () => {
     run(add)
     db.change(op, add)
     expect(first().entries[today]).toBe(20)
-    expect(db.settings().revision).toBe(3)
+    expect(db.settings().revision).toBe(4)
     expect(() => run({ ...add, by: 0.1 })).toThrow()
     expect(() => record(today, -1)).toThrow()
-    expect(db.settings().revision).toBe(3)
+    expect(db.settings().revision).toBe(4)
     expect(first().entries[today]).toBe(20)
   })
   test("checkmarks are binary, metadata and amounts are validated", () => {

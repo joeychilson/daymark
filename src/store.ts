@@ -22,7 +22,7 @@ function clean(s: string, min: number, max: number) {
   return s.trim()
 }
 
-export function isZone(zone: string) {
+function isZone(zone: string) {
   if (typeof zone !== "string" || zone.length > 80) return false
   try { localDay(zone); return true } catch { return false }
 }
@@ -49,10 +49,6 @@ export class Store {
       ) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS receipts (op TEXT PRIMARY KEY, created INTEGER NOT NULL);
     `)
-  }
-
-  setInitialZone(zone: string) {
-    this.db.query("UPDATE settings SET zone = ? WHERE zone IS NULL").run(isZone(zone) ? zone : "UTC")
   }
 
   settings() {

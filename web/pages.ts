@@ -101,10 +101,10 @@ export function todayPage(data: Data, {day}: View) {
 function historyCell(a: Activity, day: string) {
   const current = a.entries[day] || 0
   const done = met(a, day), due = scheduled(a, day)
-  const label = esc(a.name) + ", " + when(day) + ", " + (current ? amount(a, current) : due ? "No entry" : "Not scheduled")
+  const label = esc(a.name) + ", " + when(day), state = current ? amount(a, current) : due ? "No entry" : "Not scheduled"
   const content = current ? a.kind === "check" ? icon("check-bold", 19) : current : due ? "" : "–"
   return `<button class="cell ${done ? "done" : current ? "partial" : due ? "miss" : "off"}" data-act="${entryAct(a, day)}" data-id="${a.id}" data-day="${day}"
-      aria-label="${label}" title="${label}"><span${current > 9999 ? ' class="six-digits"' : ""}>${current && !done ? level(current, planAt(a, day).goal, true) : ""}<b>${content}</b></span></button>`
+      aria-label="${label}" aria-description="${state}" title="${label}, ${state}"><span${current > 9999 ? ' class="six-digits"' : ""}>${current && !done ? level(current, planAt(a, day).goal, true) : ""}<b>${content}</b></span></button>`
 }
 
 export function historyPage(data: Data, v: View) {

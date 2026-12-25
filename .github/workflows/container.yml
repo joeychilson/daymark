@@ -27,7 +27,7 @@ jobs:
             --env OWNER_KEY="$key" --env APP_ORIGIN=https://localhost:3210 daymark
           curl -fsS --retry 20 --retry-delay 1 --retry-all-errors http://localhost:3210/healthz
           curl -fsS http://localhost:3210/api/owner --header 'Origin: https://localhost:3210' --header 'X-Daymark: 1' \
-            --json "{\"key\":\"$key\",\"zone\":\"UTC\"}"
+            --json "{\"key\":\"$key\"}"
       - name: Publish this version
         run: |
           docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<<"${{ github.token }}"
