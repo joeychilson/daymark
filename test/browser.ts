@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { chromium, webkit, type Page } from "playwright-core"
 import { preview } from "./dev"
-import { localDay, shift, startMonth } from "../src/habits"
+import { localDay, startMonth } from "../src/habits"
 
 const { origin, server, store, owner } = preview({empty:true})
 const errors: string[] = []
@@ -81,7 +81,7 @@ try {
   assert.equal(await stage(phone),0)
   assert.deepEqual(store.snapshot().activities[0].entries,{})
   await phone.locator(".toggle .habit").tap()
-  await phone.locator("dialog form[data-form=entry]").waitFor()
+  await phone.locator("dialog form[data-form=edit]").waitFor()
   await action(phone,"close")
   await create(web,"Walks","count",3)
   await create(phone,"Walk outside","minutes",30,10)
@@ -131,8 +131,7 @@ try {
   await phone.locator(`dialog button[data-day="${previous}"]`).tap()
   await phone.getByText("Nothing scheduled").waitFor()
   assert.equal(await plant(phone).count(),0)
-  await phone.locator(".date-picker").tap()
-  await phone.locator("dialog [data-act=today]").tap()
+  await phone.locator("[data-tab=today]").tap()
   assert.equal(await stage(phone),bloom)
   await phone.emulateMedia({ reducedMotion:"reduce" })
   const shower = phone.getByRole("button",{ name:"Shower",exact:true })
@@ -165,9 +164,9 @@ try {
   await more(phone).tap()
   await web.locator(".value").filter({ hasText:"8 / 3" }).waitFor()
   await save(web)
-  await web.getByText("Review latest version").click()
-  await web.locator('dialog form[data-expected="8"]').waitFor()
-  assert.equal(await web.locator("#entry-total").inputValue(), "8")
+  await closed(web)
+  await phone.locator(".value").filter({ hasText:"5 / 3" }).waitFor()
+  await web.locator(".value").first().click()
   await web.locator("#entry-total").fill("7")
   let arrive = () => {}
   await web.route("**/api/change", async route => {
@@ -184,25 +183,30 @@ try {
   assert.equal(await web.locator("dialog[open] #name").inputValue(), "Half typed")
   await action(web,"close")
   await closed(web)
-  console.log("✓ A stale correction preserves the other device’s value and a slow save leaves a newer panel alone")
+  console.log("✓ The last save wins and a slow save leaves a newer panel alone")
 
-  await action(web,"entry")
-  await web.locator("dialog input[name=day]").fill(shift(store.settings().today,-1))
-  await web.locator('dialog [name=value][value="1"]').check()
-  await save(web)
+  // The day before it started, so the panel explains first. After that, one tap changes it.
+  await web.locator("[data-tab=history]").click()
+  await web.locator(".cell").nth(5).click()
+  await web.locator("dialog [data-act=log]").click()
   await closed(web)
+  await web.locator("[data-tab=today]").click()
   await phone.getByText("2-day streak").waitFor()
   await phone.getByText("History",{exact:true}).tap()
   await phone.locator(".week-garden button").last().tap()
   await phone.locator(".pads").waitFor()
   await phone.getByText("History",{exact:true}).tap()
-  await phone.locator(".cell").nth(5).tap()
-  await phone.locator('dialog [name=value][value="0"]').check()
-  await save(phone)
+  await phone.locator(".date-picker").tap()
+  await phone.locator("#month").fill(startMonth(today,-14))
+  await phone.locator(`dialog button[data-day="${startMonth(today,-14)}"]`).tap()
   await closed(phone)
+  assert.equal(await phone.locator(".cell").count(),21)
+  await phone.getByText("Latest week").tap()
+  await phone.locator(".cell").nth(5).tap()
+  assert.equal(await phone.locator("dialog[open]").count(),0)
   await web.getByText("1-day streak").first().waitFor()
   await web.locator(".value").last().click()
-  await action(web, "edit")
+  await web.locator("dialog [data-act=edit]").click()
   await web.locator("input[name=goal]").fill("35")
   await save(web)
   await closed(web)
@@ -268,17 +272,16 @@ try {
   console.log("✓ Keyboard creation, logging, dialog dismissal and chart inspection")
 
   const { zone } = store.settings()
-  await action(web, "settings")
-  for (const tz of ["Pacific/Pago_Pago", "Pacific/Kiritimati", zone]) {
-    await web.locator('[data-act="zones"]').click()
-    await web.locator("#city").fill(tz.split("/").at(-1)!.replaceAll("_", " ").toLowerCase())
-    await web.locator("#city").press("Enter")
-    await closed(web)
-    await phone.locator(`[data-act=log][data-day="${localDay(tz)}"]`).first().waitFor()
+  const cdp = await web.context().newCDPSession(web)
+  for (const timezoneId of ["Pacific/Pago_Pago", "Pacific/Kiritimati", zone]) {
+    await cdp.send("Emulation.setTimezoneOverride", { timezoneId })
+    // One trip is noticed on reopening the app, the next on coming back to it.
+    if (timezoneId.endsWith("Pago")) await web.reload()
+    else await web.evaluate(() => document.dispatchEvent(new Event("visibilitychange")))
+    await phone.locator(`[data-act=log][data-day="${localDay(timezoneId)}"]`).first().waitFor()
   }
-  await action(web,"settings")
   await phone.locator(".value").filter({hasText:"32 / 35"}).waitFor()
-  console.log("✓ Both screens follow the same date across changes of time zone")
+  console.log("✓ The day follows a trip across time zones on both screens")
 
   await action(phone,"new")
   await phone.locator("#name").fill("Read a long chapter before going to sleep each evening")
@@ -336,7 +339,6 @@ try {
   await phone.setViewportSize({width:390,height:844})
   console.log("✓ Custom icon, color, long name, large count and stable taps at the bottom on narrow screens")
 
-  const cdp = await web.context().newCDPSession(web)
   await cdp.send("WebAuthn.enable")
   await cdp.send("WebAuthn.addVirtualAuthenticator", { options:{
     protocol:"ctap2", transport:"internal", hasResidentKey:true, hasUserVerification:true,

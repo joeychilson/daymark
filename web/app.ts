@@ -367,10 +367,19 @@ async function click(button: HTMLElement) {
       const edit = by ? { by: Number(by) } : { value: a.entries[day] ? 0 : 1 }
       const saved = journal.change({ type: "log", id, day, ...edit })
       $("#reader").innerHTML = esc(a.name) + ", " + amount(a, activity(id).entries[day] ?? 0)
+      closeSheet()
+      bump(id, day)
       return saved
     }
     case "close": return closeSheet()
   }
+}
+
+// Marks the day that just changed in History.
+function bump(id: string, day: string) {
+  const cell = $(`.cell[data-id="${id}"][data-day="${day}"] span`)
+  if (cell && !reducedMotion.matches) cell.animate(
+    [{ transform: "scale(.9)" }, { transform: "scale(1.12)" }, { transform: "none" }], { duration: 260 })
 }
 
 async function submit(form: HTMLFormElement) {
@@ -383,7 +392,7 @@ async function submit(form: HTMLFormElement) {
     return start()
   }
   if (!journal) return
-  const id = form.dataset.id ?? "", day = field("day"), from = opened()
+  const { id = "", day = "" } = form.dataset, from = opened()
   switch (mode) {
     case "edit": {
       const days = data.getAll("days").map(Number)
@@ -407,9 +416,7 @@ async function submit(form: HTMLFormElement) {
       const value = Number(field("value"))
       if (value !== (activity(id).entries[day] ?? 0)) {
         await journal.change({ type: "log", id, day, value })
-        const changed = $(`.cell[data-id="${id}"][data-day="${day}"] span`)
-        if (changed && !reducedMotion.matches) changed.animate(
-          [{ transform: "scale(.9)" }, { transform: "scale(1.12)" }, { transform: "none" }], { duration: 260 })
+        bump(id, day)
         $("#reader").textContent = value ? "Entry saved." : "Entry cleared."
       }
       break
@@ -494,8 +501,6 @@ document.addEventListener("change", e => {
     if (el.name === "kind") for (const face of form.querySelectorAll<HTMLFieldSetElement>(".face")) face.disabled = face.dataset.kind !== el.value
     if (el.name === "icon" || el.name === "color") paint()
   }
-  if (form?.dataset.form === "entry" && el.name === "day" && el.value && el.validity.valid)
-    show(sheets.entry(activity(form.dataset.id!), el.value, journal.data.today))
   if (el.id === "month" && el.value && el.validity.valid) turn(startMonth(el.value))
   if (el.id === "filter") {
     view.filter = el.value

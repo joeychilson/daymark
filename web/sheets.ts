@@ -3,7 +3,7 @@ import {
   type Activity, type Data, type Kind,
 } from "../src/habits"
 import { starters } from "./pages"
-import { badge, charm, dateInput, dayCount, esc, icon, round, unit, when } from "./pieces"
+import { badge, charm, dayCount, entryAct, esc, icon, round, unit, when } from "./pieces"
 
 export function panel(title: string, body: string, extra = "") {
   return `<div class="sheet-top">${extra}<h2 id="sheet-title" tabindex="-1" autofocus>${esc(title)}</h2>${round("close","x","Close")}</div>
@@ -21,7 +21,7 @@ export function garden(calendar: string, today: string) {
 
 export function extra(day: string, list: Activity[]) {
   return panel("Log another activity", `<p>${when(day, "full")}</p>
-    ${list.map(a => `<button class="option ${a.color}" data-act="entry" data-day="${day}" data-id="${a.id}">${badge(a)}
+    ${list.map(a => `<button class="option ${a.color}" data-act="${entryAct(a, day)}" data-day="${day}" data-id="${a.id}">${badge(a)}
     <span>${esc(a.name)}</span>${icon("plus")}</button>`).join("")}`)
 }
 
@@ -82,7 +82,7 @@ export function editor(data: Data, start: string, activity?: Activity, starter?:
         <fieldset id="icons" hidden aria-label="Icon">${icons.map(i =>
           `<label title="${i.replaceAll("-"," ")}"><input type="radio" name="icon" value="${i}" ${i === item.icon ? "checked" : ""} aria-label="${i.replaceAll("-"," ")}">${charm(i)}</label>`).join("")}</fieldset>
       </div>
-      ${!activity ? dateInput(start, data.today, "Start date", "from") : "<p class='hint'>Goal and schedule changes apply from today.</p>"}
+      ${!activity ? `<label>Start date<input name="from" type="date" value="${start}" min="${firstDay}" max="${data.today}" required></label>` : "<p class='hint'>Goal and schedule changes apply from today.</p>"}
       ${submit(activity ? "Save changes" : "Add activity")}
     </form>
     ${activity ? `<button class="text-action archive" data-act="archive" data-id="${activity.id}">${icon("archive",18)} Archive activity</button>` : ""}`)
@@ -91,22 +91,20 @@ export function editor(data: Data, start: string, activity?: Activity, starter?:
 export function entry(a: Activity, day: string, today: string) {
   const goal = planAt(a,day).goal, value = a.entries[day] ?? 0
   const { current, best } = streaks(a, day, today)
-  const check = a.kind === "check"
-  return panel(a.name, `<form data-form="entry" data-id="${a.id}" class="${a.color}">
-    ${dateInput(day, today, "Date")}
+  return panel(a.name, `<form data-form="entry" data-id="${a.id}" data-day="${day}">
+    ${day === today ? "" : `<p>${when(day, "full")}</p>`}
     ${day < a.plans[0].from ? "<p class='hint'>Adding an entry moves the start date back to this day.</p>" :
       !scheduled(a, day) ? "<p class='hint'>This is an extra entry. It won’t affect your streak.</p>" : ""}
-    ${check ? `<fieldset><legend>Entry</legend><div class="segment">${[0,1].map(n =>
-      `<label><input type="radio" name="value" value="${n}" ${value === n ? "checked" : ""}>${n ? icon("check-bold", 16) + " Done" : "Not done"}</label>`).join("")}</div></fieldset>`
-    : `<label for="entry-total">Daily total${unit(a) ? " (" + unit(a) + ")" : ""}</label>
+    ${a.kind === "check" ? `<button type="button" class="primary wide" data-act="log" data-id="${a.id}" data-day="${day}">${value ? "Mark not done" : "Mark done"}</button>` : `
+      <label for="entry-total">Daily total${unit(a) ? " (" + unit(a) + ")" : ""}</label>
       <div class="adjust">
         ${round("adjust","minus","Subtract " + a.step, `data-by="-${a.step}"`)}
         <input id="entry-total" name="value" type="number" inputmode="numeric" min="0" max="999999" value="${value}" required>
         ${round("adjust","plus","Add " + a.step, `data-by="${a.step}"`)}
       </div>
       <div class="between"><button class="text-action" type="button" data-act="adjust" data-value="0">Clear</button>
-        <button class="text-action" type="button" data-act="adjust" data-value="${goal}">Set to goal · ${goal.toLocaleString("en-US")}</button></div>`}
-    ${submit("Save entry")}
+        <button class="text-action" type="button" data-act="adjust" data-value="${goal}">Set to goal · ${goal.toLocaleString("en-US")}</button></div>
+      ${submit("Save entry")}`}
     </form>
     <div class="entry-stats"><div><small>${day === today ? "Current streak" : "Streak that day"}</small>${dayCount(current)}</div><div><small>Best so far</small>${dayCount(best)}</div></div>
     <div class="pair"><button type="button" class="secondary" data-act="detail" data-id="${a.id}">View trends</button>

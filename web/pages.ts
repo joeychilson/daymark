@@ -2,7 +2,7 @@ import {
   activePlan, archived, daily, firstDay, met, planAt, scheduled, shift, span, startMonth, startWeek, streaks, totals,
   type Activity, type Data, type Kind,
 } from "../src/habits"
-import { amount, badge, brand, dayCount, dayNavigator, esc, icon, level, plant, round, unit, when } from "./pieces"
+import { amount, badge, brand, dayCount, dayNavigator, entryAct, esc, icon, level, plant, round, unit, when } from "./pieces"
 
 export const pages = { today: "Today", history: "History", trends: "Trends" }
 export type View = {
@@ -69,7 +69,7 @@ export function pad(a: Activity, day: string, today: string) {
     ${check ? `<span class="cue" aria-hidden="true">${streak || "Mark done"}</span>` :
       `<button class="minus step" data-act="log" ${props} data-by="-${a.step}" aria-label="Subtract ${increment} from ${name}" title="−${increment}" ${value ? "" : "disabled"}>${icon("minus-bold",16)}</button>
       <span class="increment step" aria-hidden="true">+${a.step}</span>`}
-    <button class="habit ${check ? "step" : "value"}" data-act="entry" ${props}
+    <button class="habit ${check ? "step" : "value"}" data-act="${check && !archived(a) ? "edit" : "entry"}" ${props}
       aria-label="Edit ${name}, ${amount(a,value)}${streak ? ", " + streak : ""}" title="Edit ${name}${streak ? " · " + streak : ""}">
       ${check ? icon("pencil-simple",16) : count}</button>
   </div>`
@@ -103,7 +103,7 @@ function historyCell(a: Activity, day: string) {
   const done = met(a, day), due = scheduled(a, day)
   const label = esc(a.name) + ", " + when(day) + ", " + (current ? amount(a, current) : due ? "No entry" : "Not scheduled")
   const content = current ? a.kind === "check" ? icon("check-bold", 19) : current : due ? "" : "–"
-  return `<button class="cell ${done ? "done" : current ? "partial" : due ? "miss" : "off"}" data-act="entry" data-id="${a.id}" data-day="${day}"
+  return `<button class="cell ${done ? "done" : current ? "partial" : due ? "miss" : "off"}" data-act="${entryAct(a, day)}" data-id="${a.id}" data-day="${day}"
       aria-label="${label}" title="${label}"><span${current > 9999 ? ' class="six-digits"' : ""}>${current && !done ? level(current, planAt(a, day).goal, true) : ""}<b>${content}</b></span></button>`
 }
 

@@ -78,9 +78,9 @@ export function calendar(month: string, selected: string, { today, sunday, activ
     </div></div>`
 }
 
-export function dateInput(day: string, today: string, label: string, name = "day") {
-  return `<label>${label}<input name="${name}" type="date" value="${day}" min="${firstDay}" max="${today}" required></label>`
-}
+// A check-off only needs a tap. Before its first day, the panel says what an entry there does.
+export const entryAct = (a: Activity, day: string) => a.kind === "check" && day >= a.plans[0].from ? "log" : "entry"
+
 export function dayNavigator(day: string, today: string) {
   return `<div class="date-nav">${round("day", "caret-left", "Previous day", `data-day="${shift(day, -1)}" ${day <= firstDay ? "disabled" : ""}`, 17)}
     <button data-act="calendar" class="date-picker" title="Monthly garden" aria-description="Choose a date in the monthly garden">${icon("calendar-blank",16)}${when(day, day.slice(0,4) === today.slice(0,4) ? "short" : "normal")}</button>
