@@ -99,11 +99,10 @@ export function app(store: Store, access: Access, origin: URL) {
       }
     } else {
       switch (path) {
-        case "/api/open":
-          if (store.follow(body.zone)) notify()
-          return json(store.snapshot())
+        // Screens left open since 0.2.0 still ask for this.
+        case "/api/open": return json(store.snapshot())
         case "/api/change": {
-          const result = store.change(body.op, body.change)
+          const result = store.change(body.op, body.change, body.today)
           notify()
           if (result.refresh || result.revision !== body.revision + 1) return json({ data: store.snapshot() })
           return json(result)

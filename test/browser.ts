@@ -110,10 +110,10 @@ try {
   await save(phone)
   await closed(phone)
   await web.locator(".value").filter({ hasText:"32 / 30" }).waitFor()
-  assert.deepEqual(store.snapshot().activities.map(a=>a.entries[store.settings().today]),[1,7,32])
+  assert.deepEqual(store.snapshot().activities.map(a=>a.entries[localDay()]),[1,7,32])
   console.log("✓ One-tap logs, custom increments, rapid taps, cross-device sync and exact totals")
 
-  const today = store.settings().today, bloom = await stage(phone)
+  const today = localDay(), bloom = await stage(phone)
   assert(bloom >= 5 && bloom < 16)
   assert.equal(await stage(web),bloom)
   await phone.locator(".pot").tap()
@@ -156,7 +156,7 @@ try {
   await web.route("**/api/change", route => route.abort(), { times:2 })
   await more(web).click()
   await web.locator(".value").filter({ hasText:"7 / 3" }).waitFor()
-  assert.equal(store.snapshot().activities[1].entries[store.settings().today],7)
+  assert.equal(store.snapshot().activities[1].entries[localDay()],7)
   console.log("✓ A lost response won't duplicate a log and a failed save rolls back")
 
   await web.locator(".value").first().click()
@@ -271,22 +271,29 @@ try {
   await web.locator('[data-tab=today]').press("Enter")
   console.log("✓ Keyboard creation, logging, dialog dismissal and chart inspection")
 
-  const { zone } = store.settings()
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
   const cdp = await web.context().newCDPSession(web)
-  for (const timezoneId of ["Pacific/Pago_Pago", "Pacific/Kiritimati", zone]) {
+  const day = (p: Page) => p.locator("[data-act=log]").first().getAttribute("data-day")
+  const saved = () => JSON.stringify(store.snapshot().activities.map(a => a.entries))
+  const before = saved()
+  // The first two are never on the same date.
+  for (const timezoneId of ["Pacific/Pago_Pago", "Pacific/Kiritimati", "Pacific/Pago_Pago", zone]) {
     await cdp.send("Emulation.setTimezoneOverride", { timezoneId })
-    // One trip is noticed on reopening the app, the next on coming back to it before there's a connection.
-    if (timezoneId.endsWith("Pago")) await web.reload()
-    else {
+    // A tap on the old day only turns the page. Coming back to the app turns it at once, even with no connection.
+    if (timezoneId.endsWith("Kiritimati")) {
+      await more(web).click()
+      assert.equal(saved(), before)
+    } else {
       await web.context().setOffline(true)
       await web.evaluate(() => document.dispatchEvent(new Event("visibilitychange")))
-      await web.locator(".offline:not([hidden])").waitFor()
-      await web.context().setOffline(false)
     }
-    await phone.locator(`[data-act=log][data-day="${localDay(timezoneId)}"]`).first().waitFor()
+    assert.equal(await day(web), localDay(timezoneId))
+    await web.context().setOffline(false)
+    await web.locator(".offline").waitFor({ state:"hidden" })
+    assert.equal(await day(phone), localDay())
   }
-  await phone.locator(".value").filter({hasText:"32 / 35"}).waitFor()
-  console.log("✓ The day follows a trip across time zones on both screens")
+  await web.locator(".value").filter({hasText:"32 / 35"}).waitFor()
+  console.log("✓ Each screen keeps its own day, and turns it before a tap can count for the old one")
 
   await action(phone,"new")
   await phone.locator("#name").fill("Read a long chapter before going to sleep each evening")

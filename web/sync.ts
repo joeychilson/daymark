@@ -1,4 +1,4 @@
-import { nextValue, setValue, type Change, type Data, type Log } from "../src/habits"
+import { localDay, nextValue, setValue, type Change, type Data, type Log } from "../src/habits"
 
 export class Failure extends Error {
   constructor(message: string, readonly status: number, readonly passkey = false) { super(message) }
@@ -17,10 +17,6 @@ export async function request<T = unknown>(path: string, body?: object): Promise
   return value
 }
 
-// Opening the journal, or coming back to it, moves it to this device's day, so there's no time zone to set.
-// Hearing from another device doesn't, or two in different places would keep moving it.
-export const open = () => request<Data>("open", { zone: Intl.DateTimeFormat().resolvedOptions().timeZone })
-
 type Update = { data: Data } | { revision: number, amount: number }
 type Hooks = {
   render: (changed?: Log, before?: number) => void
@@ -29,15 +25,20 @@ type Hooks = {
 }
 
 export class Journal {
-  data: Data
+  private shown: Data
   private events?: EventSource
   private tail = Promise.resolve()
   private pending: Extract<Change, { type: "log" | "sort" }>[] = []
   private closed = false
 
   constructor(private saved: Data, private hooks: Hooks) {
-    this.data = saved
+    this.shown = saved
     this.connect()
+  }
+
+  // The day is always this device's own, so it turns over without waiting for the server or following another device.
+  get data(): Data {
+    return { ...this.shown, today: localDay() }
   }
 
   private connect() {
@@ -83,12 +84,12 @@ export class Journal {
     return result
   }
 
-  refresh(event?: Pick<Data, "revision" | "today">) {
+  refresh(event?: Pick<Data, "revision">) {
     return this.queue(async () => {
-      if (event && event.today === this.saved.today && event.revision === this.saved.revision) return
-      const next = await (event ? request<Data>("data") : open())
+      if (event?.revision === this.saved.revision) return
+      const next = await request<Data>("data")
       if (this.closed) return
-      if (next.revision !== this.saved.revision || next.today !== this.saved.today) {
+      if (next.revision !== this.saved.revision) {
         this.saved = next
         this.paint()
         this.hooks.render()
@@ -101,7 +102,7 @@ export class Journal {
   // Only unsaved taps and moves live in this overlay. A failed save rolls back without hiding the others.
   private paint() {
     if (!this.pending.length) {
-      this.data = this.saved
+      this.shown = this.saved
       return
     }
     const activities = this.saved.activities.map(a => {
@@ -113,7 +114,7 @@ export class Journal {
     })
     const order = this.pending.findLast(c => c.type === "sort")?.ids
     if (order) activities.sort((a,b) => order.indexOf(a.id) - order.indexOf(b.id))
-    this.data = { ...this.saved, activities }
+    this.shown = { ...this.saved, activities }
   }
 
   change(change: Change) {
@@ -126,12 +127,13 @@ export class Journal {
       this.hooks.render(change.type === "log" ? change : undefined, before)
     }
     return this.queue(async () => {
-      const body = { op: crypto.randomUUID(), change, revision: this.saved.revision }
+      const op = crypto.randomUUID()
+      const send = () => request<Update>("change", { op, change, today: localDay(), revision: this.saved.revision })
       let redraw = true
       try {
-        const result = await request<Update>("change", body).catch(e => {
+        const result = await send().catch(e => {
           if (e instanceof Failure || !navigator.onLine) throw e
-          return request<Update>("change", body)
+          return send()
         })
         if ("data" in result) this.saved = result.data
         else if (change.type === "log") {

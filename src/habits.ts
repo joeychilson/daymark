@@ -35,8 +35,8 @@ export function validDay(day: string) {
   return !isNaN(+d) && iso(d) === day
 }
 
-// Calendar arithmetic stays in UTC. Only the boundary that defines "today" uses the owner's time zone.
-export function localDay(zone: string, now = new Date()) {
+// Calendar arithmetic stays in UTC. Only "today" depends on where you are, and each device decides that for itself.
+export function localDay(zone?: string, now = new Date()) {
   return new Intl.DateTimeFormat("sv-SE", { timeZone: zone, dateStyle: "short" }).format(now)
 }
 export function shift(day: string, n: number) {

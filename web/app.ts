@@ -1,8 +1,8 @@
 import { startAuthentication, startRegistration } from "@simplewebauthn/browser"
-import { archived, firstDay, icons, scheduled, shift, startMonth, type Kind, type Data, type Log } from "../src/habits"
+import { archived, firstDay, icons, localDay, scheduled, shift, startMonth, type Kind, type Data, type Log } from "../src/habits"
 import { $, amount, badge, brand, calendar, esc, icon } from "./pieces"
 import { display, frame, historyPage, pad, pages, settingsPage, todayPage, trendsPage, windowScene, type View } from "./pages"
-import { Failure, Journal, open, request } from "./sync"
+import { Failure, Journal, request } from "./sync"
 import * as sheets from "./sheets"
 
 const root = $("#app")
@@ -82,8 +82,8 @@ async function finishLeaving(saved?: Promise<void>) {
 async function start() {
   try {
     await leave()
-    const data = await open()
-    lastDay = data.today
+    const data = await request<Data>("data")
+    lastDay = localDay()
     view = { tab: "today", day: lastDay, end: lastDay, range: 30, filter: "" }
     root.innerHTML = frame()
     drawn = ""
@@ -113,12 +113,24 @@ function navigate() {
   if (wall && $(".wall") && wall !== $(".wall") && !reducedMotion.matches) follow(wall, from)
 }
 
+// Moves a page left open overnight, or carried to another time zone, to the new day.
+function turned() {
+  if (!journal || lastDay === localDay()) return false
+  render()
+  return true
+}
+
 function render(log?: Log, before = 0) {
   if (!journal || dragging) return
   const data = journal.data
   if (lastDay !== data.today) {
     if (view.day === lastDay || view.day > data.today) view.day = data.today
     if (view.end === lastDay || view.end > data.today) view.end = data.today
+    // A panel opened for today would save to the day that just ended.
+    if (opened() && sheet.querySelector(`[data-day="${lastDay}"]:not(.calendar *)`)) {
+      closeSheet()
+      message("It’s a new day.")
+    }
     lastDay = data.today
   }
   const main = $("main")
@@ -439,6 +451,8 @@ async function submit(form: HTMLFormElement) {
 
 let tapped: { x: number, y: number, at: number, inside: boolean } | undefined
 document.addEventListener("click", e => {
+  // A tap meant for the old day doesn't count for either one.
+  if (turned()) return e.preventDefault()
   const el = e.target as Element, last = tapped
   tapped = { x: e.clientX, y: e.clientY, at: e.timeStamp, inside: sheet.contains(el) }
   // The first half of a double tap can close a panel. The second never reaches the page behind it.
@@ -591,7 +605,7 @@ document.addEventListener("keydown", e => {
   ;[ids[index], ids[to]] = [ids[to], ids[index]]
   slide(() => sort(ids))
 })
-setInterval(() => { if (!journal) void finishLeaving() }, 5000)
+setInterval(() => { if (journal) turned(); else void finishLeaving() }, 5000)
 
 let outside = false
 let held: { from: number, y: number, at: number, speed: number } | undefined
@@ -627,7 +641,8 @@ window.addEventListener("online", () => journal?.refresh())
 window.addEventListener("offline", () => offline(true))
 window.addEventListener("storage", e => { if (journal && e.key === "leaving" && e.newValue) lock(e.newValue === "true") })
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) journal?.pause()
-  else void journal?.refresh()
+  if (document.hidden) return journal?.pause()
+  turned()
+  void journal?.refresh()
 })
 void start()

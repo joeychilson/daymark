@@ -11,14 +11,13 @@ let db: Store
 let today: string
 let yesterday: string
 let id: string
-const run = (change: Change) => db.change(crypto.randomUUID(), change)
+const run = (change: Change, day = today) => db.change(crypto.randomUUID(), change, day)
 const record = (day: string, value: number) => run({ type: "log", day, id, value })
 const first = () => db.snapshot().activities[0]
 
 beforeEach(() => {
   db = new Store(":memory:")
-  db.follow("America/Chicago")
-  today = db.settings().today
+  today = localDay()
   yesterday = shift(today, -1)
   run({ ...walk, from: yesterday })
   id = first().id
@@ -31,10 +30,15 @@ describe("dates", () => {
     expect(localDay("America/Chicago", new Date("2026-03-08T06:00:00Z"))).toBe("2026-03-08")
     expect(localDay("America/Chicago", new Date("2026-11-02T05:30:00Z"))).toBe("2026-11-01")
   })
-  test("the day follows the last device to open the journal", () => {
-    for (const same of ["America/Chicago", "Nowhere/Special"]) expect(db.follow(same)).toBeFalse()
-    expect(db.follow("Pacific/Kiritimati")).toBeTrue()
-    expect(db.settings().today).toBe(localDay("Pacific/Kiritimati"))
+  test("devices in different places each keep their own day", () => {
+    const east = localDay("Pacific/Kiritimati"), west = localDay("Pacific/Pago_Pago")
+    const log = (day: string, device: string) => run({ type: "log", id, day, value: 20 }, device)
+    log(east, east)
+    log(west, west)
+    expect(Object.keys(first().entries).sort()).toEqual([west, east])
+    expect(() => log(east, west)).toThrow("Choose today or an earlier date.")
+    for (const wrong of [shift(east, 1), shift(west, -2), "", null as unknown as string])
+      expect(() => log(west, wrong)).toThrow("Check the date on this device.")
   })
   test("crosses leap days, years, month ends and week boundaries", () => {
     expect(shift("2024-02-28", 1)).toBe("2024-02-29")
@@ -122,14 +126,14 @@ describe("history", () => {
   test("two additions both count, a replay counts once, and invalid changes roll back", () => {
     const op = crypto.randomUUID()
     const add: Change = { type: "log", id, day: today, by: 10 }
-    db.change(op, add)
+    db.change(op, add, today)
     run(add)
-    db.change(op, add)
+    db.change(op, add, today)
     expect(first().entries[today]).toBe(20)
-    expect(db.settings().revision).toBe(4)
+    expect(db.settings().revision).toBe(3)
     expect(() => run({ ...add, by: 0.1 })).toThrow()
     expect(() => record(today, -1)).toThrow()
-    expect(db.settings().revision).toBe(4)
+    expect(db.settings().revision).toBe(3)
     expect(first().entries[today]).toBe(20)
   })
   test("checkmarks are binary, metadata and amounts are validated", () => {

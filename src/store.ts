@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite"
 import {
-  activePlan, archived, colors, icons, kinds, localDay, nextValue, validDay, week,
+  activePlan, archived, colors, icons, iso, kinds, localDay, nextValue, validDay, week,
   type Activity, type Change, type Data, type Plan,
 } from "./habits"
 
@@ -46,13 +46,7 @@ export class Store {
     `)
   }
 
-  // The day belongs to whichever device opened the journal last.
-  follow(zone: string) {
-    if (typeof zone !== "string") return false
-    try { localDay(zone) } catch { return false }
-    return !!this.db.query("UPDATE settings SET zone = ?1, revision = revision + 1 WHERE zone IS NOT ?1").run(zone).changes
-  }
-
+  // Only screens left open since 0.2.0 or earlier still use this zone and day.
   settings() {
     const s = this.db.query<{ zone: string | null, sunday: number, revision: number }, []>(
       "SELECT zone, sunday, revision FROM settings"
@@ -80,12 +74,15 @@ export class Store {
   }
 
   // One person uses this, so the last save wins. Store clicks and their receipts together, so retrying after a lost response never adds twice.
-  change(op: string, c: Change) {
+  change(op: string, c: Change, today = this.settings().today) {
     requireThat(typeof op === "string" && /^[0-9a-f-]{36}$/.test(op), "Missing change ID.")
     requireThat(c && typeof c === "object", "Invalid change.")
     return this.db.transaction(() => {
-      const { revision, today } = this.settings()
+      const { revision } = this.settings()
       const now = Date.now()
+      // A device's day has to be the date somewhere on Earth right now.
+      const [earliest, latest] = [-12, 14].map(hours => iso(new Date(now + hours * 3600000)))
+      requireThat(validDay(today) && today >= earliest && today <= latest, "Check the date on this device.")
       this.db.query("DELETE FROM receipts WHERE created < ?").run(now - 86400000)
       if (!this.db.query("INSERT OR IGNORE INTO receipts VALUES (?, ?)").run(op, now).changes)
         return { revision, refresh: true }

@@ -26,10 +26,7 @@ export function preview({ port = 0, empty = false, signIn = false } = {}) {
   })
   const origin = new URL("http://localhost:" + server.port)
   const access = new Access(store.db, owner, origin)
-  if (!empty) {
-    store.follow(Intl.DateTimeFormat().resolvedOptions().timeZone)
-    sample(store)
-  }
+  if (!empty) sample(store)
   handle = app(store, access, origin)
   return { origin, server, store, owner }
 }
