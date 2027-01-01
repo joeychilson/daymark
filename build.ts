@@ -1,6 +1,7 @@
-import { copyFileSync, cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { copyFileSync, cpSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 
-mkdirSync("dist", { recursive: true })
+process.chdir(import.meta.dir)
+rmSync("dist", { recursive: true, force: true })
 cpSync("public", "dist", { recursive: true })
 const notices = ["@phosphor-icons/core/LICENSE", "@simplewebauthn/browser/LICENSE.md"]
 for (const [pkg, file, target] of [

@@ -111,7 +111,7 @@ try {
   await tap(phone,'.purple .minus',"Undo a tap",32,true)
   await tap(phone,'.purple .plus',"Put it back",68,true)
   await tap(desktop,'.pot',"A garden of your days",109)
-  await tap(desktop,'dialog [data-act=today]',"A garden of your days",24)
+  await tap(desktop,'dialog [aria-current=date]',"A garden of your days",24)
   await tap(phone,'[data-tab=history]',"Revisit the week",31)
   await tap(desktop,'[data-tab=history]',"Revisit the week",56)
   await tap(phone,'.grid-row.green .cell:nth-last-child(2)',"Correct yesterday’s walk",58)

@@ -11,12 +11,9 @@ export const kinds = ["check", "count", "minutes"] as const
 export const firstDay = "1900-01-01"
 export type Kind = typeof kinds[number]
 export type Plan = { from: string, days: number[], goal: number }
-export type Details = { name: string, icon: string, color: string, kind: Kind, step: number, unit: string }
-export type Activity = Details & {
-  id: string
-  plans: Plan[]
-  entries: Record<string, number>
-}
+type Details = { name: string, icon: string, color: string, kind: Kind, step: number, unit: string }
+export type StoredActivity = Details & { id: string, plans: Plan[] }
+export type Activity = StoredActivity & { entries: Record<string, number> }
 export type Data = {
   revision: number
   today: string
@@ -54,16 +51,16 @@ export function startMonth(day: string, offset = 0) {
   return iso(d)
 }
 
-export function planAt(a: Activity, day: string) {
+export function planAt(a: StoredActivity, day: string) {
   return a.plans.findLast(p => p.from <= day) ?? a.plans[0]
 }
-export function activePlan(a: Activity) {
+export function activePlan(a: StoredActivity) {
   return a.plans.findLast(p => p.days.length)!
 }
-export function archived(a: Activity) {
+export function archived(a: StoredActivity) {
   return !a.plans.at(-1)!.days.length
 }
-export function scheduled(a: Activity, day: string) {
+export function scheduled(a: StoredActivity, day: string) {
   const plan = planAt(a, day)
   return day >= plan.from && plan.days.includes(new Date(day).getUTCDay())
 }
@@ -126,10 +123,16 @@ export function nextValue(old: number, change: Log) {
   return "by" in change ? Math.max(0, old + change.by) : change.value
 }
 
+export function extendPlan(a: StoredActivity, day: string) {
+  if (day >= a.plans[0].from) return false
+  a.plans[0].from = day
+  return true
+}
+
 export function setValue(a: Activity, day: string, amount: number) {
   runs.delete(a)
   if (amount) {
     a.entries[day] = amount
-    if (day < a.plans[0].from) a.plans[0].from = day
+    extendPlan(a, day)
   } else delete a.entries[day]
 }

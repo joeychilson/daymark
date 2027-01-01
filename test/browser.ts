@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { chromium, webkit, type Page } from "playwright-core"
 import { preview } from "./dev"
-import { localDay, startMonth } from "../src/habits"
+import { localDay, shift, startMonth } from "../src/habits"
 
 const { origin, server, store, owner } = preview({empty:true})
 const errors: string[] = []
@@ -185,6 +185,30 @@ try {
   await closed(web)
   console.log("✓ The last save wins and a slow save leaves a newer panel alone")
 
+  // Notices overtake slow answers. Only the one with the other device's tap is worth reading the journal for.
+  let reads = 0
+  web.on("request", req => { if (req.url().endsWith("/api/data")) reads++ })
+  const answers: (() => void)[] = []
+  await web.route("**/api/change", async route => {
+    const response = await route.fetch()
+    await new Promise<void>(done => answers.push(done))
+    await route.fulfill({ response })
+  }, { times:3 })
+  for (let i = 0; i < 3; i++) await more(web).click()
+  for (const total of [8,9,10]) {
+    await phone.locator(".value").filter({ hasText:total + " / 3" }).waitFor()
+    if (total === 10) await Promise.all([phone.waitForResponse("**/api/change"),more(phone).tap()])
+    await web.waitForTimeout(150)
+    answers.shift()!()
+  }
+  await web.locator(".value").filter({ hasText:"11 / 3" }).waitFor()
+  await web.waitForTimeout(300)
+  assert.equal(reads,1)
+  assert.equal(store.snapshot().activities[1].entries[today],11)
+  for (let i = 0; i < 4; i++) await web.locator('[data-by="-1"]').click()
+  await phone.locator(".value").filter({ hasText:"7 / 3" }).waitFor()
+  console.log("✓ A burst of slow taps keeps another device's tap and skips needless reads")
+
   // The day before it started, so the panel explains first. After that, one tap changes it.
   await web.locator("[data-tab=history]").click()
   await web.locator(".cell").nth(5).click()
@@ -256,18 +280,26 @@ try {
   await web.locator("#icons input:checked").click()
   await web.locator("#icons").waitFor({ state:"hidden" })
   await web.locator("#name").focus()
-  await web.keyboard.type("Evening stretch")
+  await web.keyboard.type("Shower")
   assert.equal(await web.locator("#icons input:checked").inputValue(),"sun")
   await web.keyboard.press("Enter")
   await closed(web)
-  await web.getByRole("button",{name:"Evening stretch",exact:true}).press("Space")
-  await phone.locator('[aria-label="Evening stretch"][aria-pressed="true"]').waitFor()
+  // A second press must undo the same activity even when the names match.
+  const second = web.getByRole("button",{name:"Shower",exact:true}).nth(1)
+  await second.press("Space")
+  await phone.getByRole("button",{name:"Shower",exact:true,pressed:true}).nth(1).waitFor()
+  await web.keyboard.press("Space")
+  await phone.getByRole("button",{name:"Shower",exact:true,pressed:false}).waitFor()
+  assert.equal(await second.getAttribute("aria-pressed"),"false")
   await web.locator(".habit").last().press("Enter")
   await web.keyboard.press("Escape")
   await closed(web)
   await web.locator('[data-tab=trends]').press("Enter")
   await web.locator("#chart").press("ArrowLeft")
-  assert.equal(await web.locator("#chart").inputValue(),"28")
+  const yesterday = new Date(shift(today,-1)).toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"UTC"})
+  const detail = yesterday + " · 0 of 1"
+  assert.equal(await web.locator("#chart-value").textContent(), detail)
+  assert.equal(await web.locator("#chart").getAttribute("aria-valuetext"), detail)
   await web.locator('[data-tab=today]').press("Enter")
   console.log("✓ Keyboard creation, logging, dialog dismissal and chart inspection")
 

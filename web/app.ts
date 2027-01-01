@@ -1,7 +1,7 @@
 import { startAuthentication, startRegistration } from "@simplewebauthn/browser"
 import { archived, firstDay, icons, localDay, scheduled, shift, startMonth, type Kind, type Data, type Log } from "../src/habits"
 import { $, amount, badge, brand, calendar, esc, icon } from "./pieces"
-import { display, frame, historyPage, pad, pages, settingsPage, todayPage, trendsPage, windowScene, type View } from "./pages"
+import { dayActivities, display, frame, historyPage, pad, pages, settingsPage, todayPage, trendsPage, windowScene, type View } from "./pages"
 import { Failure, Journal, request } from "./sync"
 import * as sheets from "./sheets"
 
@@ -106,11 +106,12 @@ function navigate() {
   if (tab === "today") view.day = journal.data.today
   if (tab === "history") view.end = journal.data.today
   if (tab === "trends") view.filter = ""
+  const wall = $(".wall:not([inert])")
+  const from = wall && tab !== view.tab && !reducedMotion.matches ? $(".cat").getBoundingClientRect() : null
   view.tab = tab
-  const wall = $(".wall"), from = $(".cat")?.getBoundingClientRect()
   render()
   window.scrollTo(0,0)
-  if (wall && $(".wall") && wall !== $(".wall") && !reducedMotion.matches) follow(wall, from)
+  if (from && $(".wall")) follow(wall, from)
 }
 
 // Moves a page left open overnight, or carried to another time zone, to the new day.
@@ -140,8 +141,7 @@ function render(log?: Log, before = 0) {
   const oldStage = changed && $(".pot .plant")?.dataset.stage
   const oldPose = $(".cat",main)?.dataset.pose
   const oldLevel = previous && $(".level rect",previous)?.getAttribute("width")
-  const oldFocus = document.activeElement as HTMLElement
-  const refocus = main.contains(oldFocus) && oldFocus.matches(":focus-visible") ? oldFocus.getAttribute("aria-label") : null
+  const focused = main.querySelector(":focus-visible")
   // A scheduled entry can only change its key and the window above it.
   if (changed && previous && scheduled(changed,view.day)) {
     previous.outerHTML = pad(changed,view.day,data.today)
@@ -153,7 +153,7 @@ function render(log?: Log, before = 0) {
     if (html !== drawn) main.innerHTML = drawn = html
   }
   $(".top .round").ariaPressed = String(view.tab === "settings")
-  if (refocus) main.querySelector<HTMLElement>(`[aria-label="${CSS.escape(refocus)}"]`)?.focus({ preventScroll: true })
+  if (focused?.id && !focused.isConnected) document.getElementById(focused.id)?.focus({ preventScroll: true })
 
   // The garden may be open when a log arrives from another device.
   const garden = $(".calendar",sheet)
@@ -179,8 +179,9 @@ function render(log?: Log, before = 0) {
 }
 
 // Settings are on the next wall to the left. The view slides over and the cat runs along.
-function follow(old: Element, from: DOMRect) {
+function follow(old: HTMLElement, from: DOMRect) {
   const wall = $(".wall"), way = view.tab === "settings" ? -100 : 100, timing = { duration:480, easing:"cubic-bezier(.45,0,.2,1)" }
+  old.inert = true
   wall.before(old)
   old.animate([{ translate:"0 0" },{ translate:-way + "% 0" }],timing).onfinish = () => old.remove()
   wall.animate([{ translate:way + "% 0" },{ translate:"0 0" }],timing)
@@ -340,7 +341,7 @@ async function click(button: HTMLElement) {
     }
     case "icons": return showIcons(!!$("#icons").hidden)
     case "edit": return show(sheets.editor(data, data.today, activity(id)))
-    case "extra": return show(sheets.extra(view.day, data.activities.filter(a => !archived(a) && !scheduled(a,view.day) && !a.entries[view.day])))
+    case "extra": return show(sheets.extra(view.day, dayActivities(data, view.day).extra))
     case "entry": return show(sheets.entry(activity(id), day, data.today))
     case "adjust": {
       const input = $<HTMLInputElement>("#entry-total")

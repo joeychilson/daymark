@@ -48,7 +48,7 @@ export class Journal {
       const update = JSON.parse(e.data)
       if (update.locked) return this.hooks.lock(update.passkey)
       this.hooks.offline(false)
-      void this.refresh(update)
+      void this.refresh(update.revision)
     }
     events.onerror = () => {
       this.hooks.offline(true)
@@ -84,9 +84,11 @@ export class Journal {
     return result
   }
 
-  refresh(event?: Pick<Data, "revision">) {
+  refresh(revision?: number) {
+    const since = this.saved.revision
     return this.queue(async () => {
-      if (event?.revision === this.saved.revision) return
+      // Saves ahead of this notice may already cover it. A lower revision on arrival can be a restored backup.
+      if (revision !== undefined && since <= revision && revision <= this.saved.revision) return
       const next = await request<Data>("data")
       if (this.closed) return
       if (next.revision !== this.saved.revision) {

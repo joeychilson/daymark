@@ -44,6 +44,9 @@ const formats = {
 export function when(day: string, style: keyof typeof formats = "normal") {
   return formats[style].format(new Date(day))
 }
+export function dateRange(first: string, last: string) {
+  return formats.normal.formatRange(new Date(first), new Date(last))
+}
 
 export function unit(a: Activity) {
   return a.kind === "minutes" ? "min" : esc(a.unit)
@@ -55,8 +58,8 @@ export const dayCount = (n: number) => n + (n === 1 ? " day" : " days")
 
 export function calendar(month: string, selected: string, { today, sunday, activities }: Data, act: string) {
   const first = startWeek(month, sunday)
-  const days = span(first, 42).filter(day => day < startMonth(month, 1))
   const prev = startMonth(month, -1), next = startMonth(month, 1)
+  const days = span(first, 42).filter(day => day < next)
   const title = when(month, "month")
   return `<div class="calendar" data-month="${month}">
     <div class="month-title">
@@ -82,7 +85,7 @@ export function calendar(month: string, selected: string, { today, sunday, activ
 export const entryAct = (a: Activity, day: string) => a.kind === "check" && !archived(a) && day >= a.plans[0].from ? "log" : "entry"
 
 export function dayNavigator(day: string, today: string) {
-  return `<div class="date-nav">${round("day", "caret-left", "Previous day", `data-day="${shift(day, -1)}" ${day <= firstDay ? "disabled" : ""}`, 17)}
+  return `<div class="date-nav">${round("day", "caret-left", "Previous day", `id="previous-day" data-day="${shift(day, -1)}" ${day <= firstDay ? "disabled" : ""}`, 17)}
     <button data-act="calendar" class="date-picker" title="Monthly garden" aria-description="Choose a date in the monthly garden">${icon("calendar-blank",16)}${when(day, day.slice(0,4) === today.slice(0,4) ? "short" : "normal")}</button>
-    ${round("day", "caret-right", "Next day", `data-day="${shift(day, 1)}" ${day >= today ? "disabled" : ""}`, 17)}</div>`
+    ${round("day", "caret-right", "Next day", `id="next-day" data-day="${shift(day, 1)}" ${day >= today ? "disabled" : ""}`, 17)}</div>`
 }

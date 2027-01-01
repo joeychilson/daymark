@@ -2,7 +2,7 @@ import {
   activePlan, archived, daily, firstDay, met, planAt, scheduled, shift, span, startMonth, startWeek, streaks, totals,
   type Activity, type Data, type Kind,
 } from "../src/habits"
-import { amount, badge, brand, dayCount, dayNavigator, entryAct, esc, icon, level, plant, round, unit, when } from "./pieces"
+import { amount, badge, brand, dateRange, dayCount, dayNavigator, entryAct, esc, icon, level, plant, round, unit, when } from "./pieces"
 
 export const pages = { today: "Today", history: "History", trends: "Trends" }
 export type View = {
@@ -23,7 +23,7 @@ export function frame() {
 function keyboard(tab: View["tab"]) {
   return `<nav aria-label="Main">${Object.entries(pages).map(([id,title]) =>
     `<a href="#${id}" data-tab="${id}" ${tab === id ? 'aria-current="page"' : ""}>${title}</a>`).join("")}
-    <button class="new" data-act="new" aria-label="New activity" title="New activity">${icon("plus-bold",22)}</button>
+    <button id="new-activity" class="new" data-act="new" aria-label="New activity" title="New activity">${icon("plus-bold",22)}</button>
   </nav>`
 }
 
@@ -44,8 +44,8 @@ export function display(content: string, pose = "rest", pot = "") {
   return `<div class="bezel"><div class="glass">
     <div class="hud">${content}</div>
     <div class="room">
-      <div class="wall">${pot ? '<button class="pot" data-act="calendar" aria-label="Open monthly garden">' + pot + '</button>' : ""}</div>
-      <button class="cat" data-act="pet" data-pose="${pose}" aria-label="Pet the cat"></button>
+      <div class="wall">${pot ? '<button id="garden" class="pot" data-act="calendar" aria-label="Open monthly garden">' + pot + '</button>' : ""}</div>
+      <button id="cat" class="cat" data-act="pet" data-pose="${pose}" aria-label="Pet the cat"></button>
     </div>
   </div></div>`
 }
@@ -63,13 +63,13 @@ export function pad(a: Activity, day: string, today: string) {
   const count = level(value, goal) + `<span>${value.toLocaleString("en-US")} / ${goal.toLocaleString("en-US")}</span> ${unit(a)}`
   const large = a.name.length > 18 || (!check && (a.step > 99 || a.unit.length > 9 || goal > 999))
   return `<div class="pad row ${a.color}${done ? " met" : ""}${large ? " large" : ""}${check ? " toggle" : ""}" data-row="${a.id}">
-    <button class="control ${check ? "check" : "plus"}" data-act="log" ${props} ${log}>
+    <button id="log-${a.id}" class="control ${check ? "check" : "plus"}" data-act="log" ${props} ${log}>
       ${badge(a)}<span class="name">${name}</span>${done ? `<i class="lamp">${icon("check-bold",13)}</i>` : ""}
     </button>
     ${check ? `<span class="cue" aria-hidden="true">${streak || "Mark done"}</span>` :
-      `<button class="minus step" data-act="log" ${props} data-by="-${a.step}" aria-label="Subtract ${increment} from ${name}" title="−${increment}" ${value ? "" : "disabled"}>${icon("minus-bold",16)}</button>
+      `<button id="minus-${a.id}" class="minus step" data-act="log" ${props} data-by="-${a.step}" aria-label="Subtract ${increment} from ${name}" title="−${increment}" ${value ? "" : "disabled"}>${icon("minus-bold",16)}</button>
       <span class="increment step" aria-hidden="true">+${a.step}</span>`}
-    <button class="habit ${check ? "step" : "value"}" data-act="${check && !archived(a) ? "edit" : "entry"}" ${props}
+    <button id="value-${a.id}" class="habit ${check ? "step" : "value"}" data-act="${check && !archived(a) ? "edit" : "entry"}" ${props}
       aria-label="Edit ${name}, ${amount(a,value)}${streak ? ", " + streak : ""}" title="Edit ${name}${streak ? " · " + streak : ""}">
       ${check ? icon("pencil-simple",16) : count}</button>
   </div>`
@@ -85,17 +85,30 @@ export function windowScene({today,activities}: Data, day: string) {
   return display(dayNavigator(day, today) + count, perfect ? "happy" : !showStart && !progress ? "sleep" : "rest", plant(day,result))
 }
 
+export function dayActivities({today, activities}: Data, day: string) {
+  const list: Activity[] = [], extra: Activity[] = []
+  for (const a of activities) {
+    if (scheduled(a, day) || (a.entries[day] && (day !== today || !archived(a)))) list.push(a)
+    else if (!archived(a)) extra.push(a)
+  }
+  return { list, extra }
+}
+
 export function todayPage(data: Data, {day}: View) {
   const { today, activities } = data
-  const list = activities.filter(a => scheduled(a, day) || (a.entries[day] && !(day === today && archived(a))))
+  const { list, extra } = dayActivities(data, day)
   return `<div class="deck day-head"><h1 class="sr">${day === today ? "Today" : when(day,"full")}</h1>
     ${windowScene(data,day)}${keyboard("today")}</div>
     <section class="log" aria-label="Activities for ${when(day)}">
       ${!activities.length && day === today ? start() : !list.length ? empty("Nothing scheduled", "Rest days keep your streaks.", !!activities.length) :
         `<div class="pads">${list.map(a => pad(a,day,today)).join("")}</div>`}
-      ${activities.some(a => !archived(a) && !list.includes(a)) ?
+      ${extra.length ?
         '<button class="text-action other" data-act="extra">' + icon("plus", 17) + ' Log another activity</button>' : ""}
     </section>`
+}
+
+function inPeriod(activities: Activity[], days: string[]) {
+  return activities.filter(a => !archived(a) || days.some(d => scheduled(a, d) || a.entries[d]))
 }
 
 function historyCell(a: Activity, day: string) {
@@ -103,7 +116,7 @@ function historyCell(a: Activity, day: string) {
   const done = met(a, day), due = scheduled(a, day)
   const label = esc(a.name) + ", " + when(day), state = current ? amount(a, current) : due ? "No entry" : "Not scheduled"
   const content = current ? a.kind === "check" ? icon("check-bold", 19) : current : due ? "" : "–"
-  return `<button class="cell ${done ? "done" : current ? "partial" : due ? "miss" : "off"}" data-act="${entryAct(a, day)}" data-id="${a.id}" data-day="${day}"
+  return `<button id="cell-${a.id}-${day}" class="cell ${done ? "done" : current ? "partial" : due ? "miss" : "off"}" data-act="${entryAct(a, day)}" data-id="${a.id}" data-day="${day}"
       aria-label="${label}" aria-description="${state}" title="${label}, ${state}"><span${current > 9999 ? ' class="six-digits"' : ""}>${current && !done ? level(current, planAt(a, day).goal, true) : ""}<b>${content}</b></span></button>`
 }
 
@@ -112,19 +125,17 @@ export function historyPage(data: Data, v: View) {
   const { today, activities } = data
   const first = days[0]
   const next = shift(v.end, 7)
-  const list = activities.filter(a => !archived(a) || days.some(d => scheduled(a, d) || a.entries[d]))
-  const range = (first.slice(0,4) !== v.end.slice(0,4) ? when(first) : when(first, "mini")) + " – " +
-    (first.slice(0,7) === v.end.slice(0,7) ? +v.end.slice(-2) + ", " + v.end.slice(0,4) : when(v.end))
+  const list = inPeriod(activities, days)
   return `<div class="deck"><h1 class="sr">History</h1><div class="bezel"><div class="glass">
   <div class="hud"><div class="date-nav week-nav">
-    ${round("week", "caret-left", "Previous seven days", `data-day="${shift(v.end,-7)}" ${first <= firstDay ? "disabled" : ""}`, 18)}
-    <button class="date-picker" data-act="calendar" aria-description="Choose a week in the monthly garden">${range}</button>
-    ${round("week", "caret-right", "Next seven days", `data-day="${next < today ? next : today}" ${v.end >= today ? "disabled" : ""}`, 18)}
+    ${round("week", "caret-left", "Previous seven days", `id="previous-week" data-day="${shift(v.end,-7)}" ${first <= firstDay ? "disabled" : ""}`, 18)}
+    <button class="date-picker" data-act="calendar" aria-description="Choose a week in the monthly garden">${dateRange(first, v.end)}</button>
+    ${round("week", "caret-right", "Next seven days", `id="next-week" data-day="${next < today ? next : today}" ${v.end >= today ? "disabled" : ""}`, 18)}
   </div></div>
   <div class="week-garden">${days.map(day => {
     const result = daily(activities,day)
     const { done, total } = result
-    return `<button data-act="day" data-day="${day}" aria-label="${when(day,"full")}, ${total ? done+" of "+total+" goals met" : "No goals"}" ${day === today ? 'aria-current="date"' : ""}>
+    return `<button id="garden-${day}" data-act="day" data-day="${day}" aria-label="${when(day,"full")}, ${total ? done+" of "+total+" goals met" : "No goals"}" ${day === today ? 'aria-current="date"' : ""}>
       ${+day.slice(-2)}${plant(day,result)}<span>${total ? done+"/"+total : "–"}</span></button>`
   }).join("")}</div></div></div>
   ${keyboard("history")}</div><div class="desk">
@@ -200,7 +211,6 @@ export function trendsPage({ today, activities }: Data, v: View) {
   const result = totals(list, days)
   const prev = totals(list, span(shift(days[0], -v.range), v.range))
   const delta = prev.percent === null || result.percent === null ? null : result.percent - prev.percent
-  const available = activities.filter(a => !archived(a) || days.some(d => scheduled(a,d) || a.entries[d]))
   const ranges = `<div class="segment ranges" role="group" aria-label="Date range">
     ${[7,30,90,365].map(n => `<button aria-pressed="${n === v.range}" data-act="range" data-range="${n}">${n === 365 ? "Year" : n + " days"}</button>`).join("")}
     </div>`
@@ -223,7 +233,7 @@ export function trendsPage({ today, activities }: Data, v: View) {
   return head + overview + `
     <section class="trends">
       <div class="trend-row trend-head"><div>Activity</div><div>Goals met</div><div>Streak</div><div>Best</div></div>
-      ${available.map(a => {
+      ${inPeriod(activities, days).map(a => {
         const { current: run, best } = streaks(a, today, today)
         const { done, total, percent } = totals([a], days)
         return `<button class="trend-row ${a.color}" data-act="detail" data-id="${a.id}">
@@ -256,17 +266,17 @@ export function settingsPage(data: Data) {
     <div class="hud">Settings${current.length ? "" : "<span>Pick an activity</span>"}</div>
     <div class="room">
       <div class="wall ledge"><div class="things">
-        <button data-act="week-start" title="Change the first day of the week" aria-label="Weeks start on ${sunday ? "Sunday. Change to Monday" : "Monday. Change to Sunday"}">${thing(0, sunday ? "Sun first" : "Mon first", month(data))}</button>
+        <button id="week-start" data-act="week-start" title="Change the first day of the week" aria-label="Weeks start on ${sunday ? "Sunday. Change to Monday" : "Monday. Change to Sunday"}">${thing(0, sunday ? "Sun first" : "Mon first", month(data))}</button>
         <button data-act="security">${thing(2, "Security")}</button>
         <button data-act="download">${thing(3, "Export")}</button>
       </div></div>
-      <button class="cat" data-act="pet" data-pose="rest" aria-label="Pet the cat"></button>
+      <button id="cat" class="cat" data-act="pet" data-pose="rest" aria-label="Pet the cat"></button>
     </div>
   </div></div>${keyboard("settings")}</div>
   <section class="desk" aria-label="Your activities">
     ${!current.length ? start() : `<div class="pads arrange">${current.map(a => `<div class="pad movable ${a.color}" data-id="${a.id}">
-      <button class="control" data-act="edit" data-id="${a.id}" aria-label="Edit ${esc(a.name)}">${badge(a)}<span class="name">${esc(a.name)}</span></button>
-      <button class="grip step" aria-label="Move ${esc(a.name)}" aria-description="Drag, or press the arrow keys" title="Drag to move">${icon("dots-six-vertical",20)}</button>
+      <button id="edit-${a.id}" class="control" data-act="edit" data-id="${a.id}" aria-label="Edit ${esc(a.name)}">${badge(a)}<span class="name">${esc(a.name)}</span></button>
+      <button id="move-${a.id}" class="grip step" aria-label="Move ${esc(a.name)}" aria-description="Drag, or press the arrow keys" title="Drag to move">${icon("dots-six-vertical",20)}</button>
       <span class="plan">${schedule(a)}</span>
       <span class="step pencil" aria-hidden="true">${icon("pencil-simple",16)}</span></div>`).join("")}</div>`}
     ${hidden.length ? `<h2>Archived</h2>${hidden.map(a => `<div class="manage-row">${badge(a)}<span class="name">${esc(a.name)}</span>

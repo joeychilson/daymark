@@ -104,8 +104,8 @@ export function app(store: Store, access: Access, origin: URL) {
         case "/api/change": {
           const result = store.change(body.op, body.change, body.today)
           notify()
-          if (result.refresh || result.revision !== body.revision + 1) return json({ data: store.snapshot() })
-          return json(result)
+          if (result.amount !== undefined && result.revision === body.revision + 1) return json(result)
+          return json({ data: store.snapshot() })
         }
         case "/api/enroll": return json(await access.startRegistration(session, body.key))
         case "/api/register":

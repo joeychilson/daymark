@@ -1,7 +1,7 @@
 import { Database } from "bun:sqlite"
 import {
-  activePlan, archived, colors, icons, iso, kinds, localDay, nextValue, validDay, week,
-  type Activity, type Change, type Data, type Plan,
+  activePlan, archived, colors, extendPlan, icons, iso, kinds, localDay, nextValue, validDay, week,
+  type Activity, type Change, type Data, type Plan, type StoredActivity,
 } from "./habits"
 
 export class Problem extends Error {
@@ -66,7 +66,7 @@ export class Store {
     return { ...this.settings(), activities }
   }
 
-  private activity(id: string): Activity {
+  private activity(id: string): StoredActivity {
     requireThat(typeof id === "string", "Choose an activity.")
     const row = this.db.query<{ details: string }, [string]>("SELECT details FROM activities WHERE id = ?").get(id)
     requireThat(row, "Activity not found.", 404)
@@ -85,14 +85,14 @@ export class Store {
       requireThat(validDay(today) && today >= earliest && today <= latest, "Check the date on this device.")
       this.db.query("DELETE FROM receipts WHERE created < ?").run(now - 86400000)
       if (!this.db.query("INSERT OR IGNORE INTO receipts VALUES (?, ?)").run(op, now).changes)
-        return { revision, refresh: true }
-      const result = this.apply(c, today)
+        return { revision }
+      const amount = this.apply(c, today)
       this.db.run("UPDATE settings SET revision = revision + 1")
-      return { revision: revision + 1, ...result }
+      return { revision: revision + 1, amount }
     }).immediate()
   }
 
-  private apply(c: Change, today: string): { refresh?: boolean, amount?: number } {
+  private apply(c: Change, today: string): number | undefined {
     if (c.type === "preferences") {
       requireThat(typeof c.sunday === "boolean", "Choose the first day of the week.")
       this.db.query("UPDATE settings SET sunday = ?").run(+c.sunday)
@@ -110,13 +110,9 @@ export class Store {
       requireThat(integer(amount, 0, a.kind === "check" ? 1 : 999999), "That amount is out of range.")
       if (amount) {
         this.db.query("INSERT OR REPLACE INTO entries VALUES (?, ?, ?)").run(a.id, c.day, amount)
-        if (c.day < a.plans[0].from) {
-          a.plans[0].from = c.day
-          this.save(a)
-          return { refresh: true }
-        }
+        if (extendPlan(a, c.day)) this.save(a)
       } else this.db.query("DELETE FROM entries WHERE id = ? AND day = ?").run(a.id, c.day)
-      return { amount }
+      return amount
     } else if (c.type === "save") {
       const old = c.id === undefined ? null : this.activity(c.id)
       requireThat(kinds.includes(c.kind) && colors.includes(c.color) && icons.includes(c.icon), "Choose a type, icon and color.")
@@ -135,16 +131,15 @@ export class Store {
     } else if (c.type === "archive" || c.type === "restore") {
       const a = this.activity(c.id)
       const removing = c.type === "archive"
-      if (archived(a) === removing) return { refresh: true }
+      if (archived(a) === removing) return
       const plan = activePlan(a)
       const next = { ...plan, from: today, days: removing ? [] : plan.days }
       const plans = removing ? [...a.plans, next] : updatePlan(a.plans, next)
       this.save({ ...a, plans })
     } else throw new Problem("Unknown change.")
-    return { refresh: true }
   }
 
-  private save(record: Omit<Activity, "entries">) {
+  private save(record: StoredActivity) {
     this.db.query(`
       INSERT INTO activities VALUES (?, (SELECT COUNT(*) FROM activities), ?)
       ON CONFLICT(id) DO UPDATE SET details = excluded.details

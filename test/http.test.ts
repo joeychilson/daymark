@@ -6,7 +6,7 @@ import { tmpdir } from "node:os"
 import { Store } from "../src/store"
 import { Access } from "../src/access"
 import { app } from "../src/http"
-import { week } from "../src/habits"
+import { shift, week } from "../src/habits"
 
 const origin = new URL("https://daymark.example")
 const key = randomBytes(32).toString("hex")
@@ -69,17 +69,20 @@ test("the same owner gets persistent history after a restart and a key rotation 
   const { today } = store.settings()
   const save = { type:"save", name:"Shower", kind:"check", icon:"shower", color:"blue", unit:"", days:week, step:1, goal:1, from:today }
   expect((await call("/api/change", cookie, {op:crypto.randomUUID(),change:save})).status).toBe(200)
-  const { id } = store.snapshot().activities[0]
-  const change = {type:"log", id, day:today, value:1}
-  await call("/api/change",cookie,{op:crypto.randomUUID(),change})
+  const { activities, revision } = store.snapshot()
+  const day = shift(today, -1)
+  const change = { type:"log", id:activities[0].id, day, value:1 }
+  const reply = await call("/api/change", cookie, { op:crypto.randomUUID(), change, today, revision })
+  expect(await reply.json()).toEqual({ revision: revision + 1, amount: 1 })
   store.db.close()
   open()
   const result = await (await call("/api/data",cookie)).json()
-  expect(result.activities[0].entries[today]).toBe(1)
+  expect(result.activities[0].plans[0].from).toBe(day)
+  expect(result.activities[0].entries[day]).toBe(1)
   store.db.close()
   open(randomBytes(32).toString("hex"))
   expect((await call("/api/data",cookie)).status).toBe(401)
-  expect(store.snapshot().activities[0].entries[today]).toBe(1)
+  expect(store.snapshot().activities[0].entries[day]).toBe(1)
 })
 test("sign out other devices, expire cookies and sign out this session", async () => {
   const a = await signIn(), b = await signIn()
