@@ -56,7 +56,7 @@ nav :is(a,button):active:not(:disabled){translate:0 3px;transform:none;box-shado
 /* --tight is 1 where keys are narrow, 0 where they have room. */
 .pads{display:flex;flex-wrap:wrap;gap:10px 8px;--tight:0}
 .pad{
-  --edge-key:color-mix(in srgb,var(--plastic),#191409 42%);--lip:calc(14px - 4px*var(--tight));--side:clamp(44px,23%,52px);
+  --edge-key:color-mix(in srgb,var(--plastic),#191409 42%);--lip:calc(14px - 4px*var(--tight));--side:clamp(44px,23%,52px);--top:min(13px,1.4svh);
   --glint:#fff9;--drop:#2a1c1052;
   flex:1 0 30%;position:relative;isolation:isolate;
   display:grid;grid-template:1fr auto / var(--side) minmax(0,1fr) var(--side);
@@ -67,7 +67,7 @@ nav :is(a,button):active:not(:disabled){translate:0 3px;transform:none;box-shado
 }
 .pad .control{
   display:flex;justify-content:flex-start;align-items:center;text-align:left;gap:calc(8px - 3px*var(--tight));border-radius:inherit;width:100%;
-  grid-column:1/-1;padding:min(13px,1.4svh) calc(25px - 5px*var(--tight)) 2px calc(15px - 4px*var(--tight))
+  grid-column:1/-1;padding:var(--top) calc(18px - 6px*var(--tight)) 2px calc(15px - 4px*var(--tight))
 }
 .pad .control:after{content:"";position:absolute;inset:0;border-radius:inherit}
 .pad .control:active:not(:disabled){transform:none}
@@ -76,7 +76,20 @@ nav :is(a,button):active:not(:disabled){translate:0 3px;transform:none;box-shado
 .pad .badge{width:33%;max-width:calc(67px - 15px*var(--tight));height:auto;aspect-ratio:1}
 .pad .charm{filter:drop-shadow(0 1px #46271066) drop-shadow(1px 2px 1px #2c1b1452)}
 .pad .name{font-size:calc(20px - 3px*var(--tight));font-weight:800;letter-spacing:-.8px;line-height:1.04}
-.lamp{position:absolute;display:grid;place-items:center;right:calc(10px - 3px*var(--tight));top:calc(8px - 1px*var(--tight));width:calc(19px - 3px*var(--tight));height:calc(19px - 3px*var(--tight));border-radius:50%;color:#fcffcf;background:#374334}
+/* Centered where there's room, and never above the bottom of the corner. */
+.row .name{align-self:stretch;flex:1;display:flex;flex-direction:column}
+.row .name:before,.row .name:after{content:"";flex:1 1 0}
+.row .name:before{min-height:calc(34px - 7px*var(--tight) - var(--top))}
+/* One corner for the streak and the check. It lights up when the goal is met. */
+.status{
+  position:absolute;right:calc(10px - 3px*var(--tight));top:calc(9px - 2px*var(--tight));display:flex;align-items:center;gap:3px;
+  height:calc(23px - 5px*var(--tight));padding:0 6px;border-radius:12px;
+  background:#261b0c1c;font:calc(19px - 3px*var(--tight))/1 LCD,monospace;letter-spacing:0
+}
+.status b{font-weight:inherit}
+.row:not(.met) .status svg{opacity:.55}
+.met .status{background:#333d31;color:#fcffcf}
+.met .status svg:has(+b){color:#ffae45}
 .pad .habit,.step,.cue{grid-row:2;align-self:center;position:relative;margin-bottom:6px}
 .pad .step{
   grid-column:3;display:grid;place-items:center;place-content:center;height:44px;padding-right:calc(var(--lip) - 2px);font-size:calc(15px - 1px*var(--tight));font-weight:820;
@@ -88,8 +101,9 @@ nav :is(a,button):active:not(:disabled){translate:0 3px;transform:none;box-shado
 .pad .control:disabled{opacity:.7;color:inherit}
 .minus:disabled,.control:disabled~.increment{color:#35261766}
 .minus:disabled:before,.control:disabled~.increment:before{background:#ffffff26}
-.pad .value{
-  grid-column:2;justify-content:center;padding:4px 0;margin-inline:calc(3px - 1px*var(--tight));min-height:30px;gap:1px 4px;flex-wrap:wrap;
+/* Every key has a readout: how much is in, or whether it's done. */
+.pad .value,.pad .cue{
+  grid-column:2;display:flex;align-items:center;justify-content:center;padding:4px 0;margin-inline:calc(3px - 1px*var(--tight));min-height:30px;gap:1px 4px;flex-wrap:wrap;
   text-align:center;font:calc(21px - 4px*var(--tight))/.9 LCD,monospace;letter-spacing:0;max-width:100%;overflow-wrap:anywhere;
   border-radius:8px;background:#261b0c17
 }
@@ -99,7 +113,8 @@ nav :is(a,button):active:not(:disabled){translate:0 3px;transform:none;box-shado
 .pad .value:after{content:"";position:absolute;inset:-7px 0}
 .pad .value:active:not(:disabled){background:#261b0c28}
 .cue,.increment{pointer-events:none}
-.cue{grid-column:1/3;padding-left:calc(var(--lip) + 1px);font-size:calc(14px - 2px*var(--tight));letter-spacing:-.4px;font-weight:700}
+.pad .cue{grid-column:1/3;margin-left:var(--lip)}
+.control:active:not(:disabled)~.cue{background:#261b0c28}
 .step:active:not(:disabled):before,.control:active:not(:disabled)~.increment:before{background:#ffffff9e}
 .pad:has(button:focus-visible){z-index:1}
 .pad .control:focus-visible{outline:3px solid #ff812a;outline-offset:0}
@@ -117,7 +132,7 @@ nav :is(a,button):active:not(:disabled){translate:0 3px;transform:none;box-shado
   nav>a:hover,nav>button:not(:disabled):hover,.hud button:not(:disabled):hover{filter:brightness(1.23)}
   .hud button:not(:disabled):hover{background:#fff1}
   .pad:has(.control:hover){filter:brightness(1.04)}
-  .pad .value:hover{background:#20140424}
+  .pad .value:hover,.control:hover~.cue{background:#20140424}
   .step:enabled:hover:before,.control:enabled:hover~.increment:before{background:#ffffff80}
 }
 @media(prefers-color-scheme:dark){
@@ -163,6 +178,7 @@ nav :is(a,button):active:not(:disabled){translate:0 3px;transform:none;box-shado
   .pad:only-child{
     .control{flex-direction:column;justify-content:center;text-align:center;gap:18px;padding-inline:25px}
     .badge{max-width:160px}
+    .name{display:block;flex:none}
   }
 }
 /* On a phone, the phone is the case. */
@@ -194,8 +210,7 @@ nav :is(a,button):active:not(:disabled){translate:0 3px;transform:none;box-shado
   .pad .control{padding-right:8px;gap:4px}
   .pad .badge{max-width:38px}
   .pad .name{font-size:15px}
-  .pad .value{font-size:16px;padding-inline:3px}
-  .cue{font-size:11px}
+  .pad .value,.pad .cue{font-size:16px;padding-inline:3px}
   .hud .date-picker{gap:3px;padding-inline:0}
 }
 @media(max-width:720px) and (max-height:780px){

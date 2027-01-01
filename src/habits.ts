@@ -80,14 +80,16 @@ export function daily(activities: Activity[], day: string) {
   return { done, total, progress: total ? progress / total : 0 }
 }
 
-export function totals(activities: Activity[], days: string[]) {
+// Like a streak, a total leaves out today's unmet goals. They aren't missed until the day is over.
+export function totals(activities: Activity[], days: string[], today?: string) {
   let value = 0, done = 0, total = 0
   for (const a of activities) {
     for (const day of days) {
       value += a.entries[day] ?? 0
       if (!scheduled(a, day)) continue
-      total++
-      if (met(a, day)) done++
+      const reached = met(a, day)
+      if (reached) done++
+      if (reached || day !== today) total++
     }
   }
   return { value, done, total, percent: total ? Math.round(100 * done / total) : null }
@@ -115,7 +117,7 @@ export type Log = { type: "log", id: string, day: string } &
 
 export type Change = Log
   | ({ type: "save", id?: string } & Details & Plan)
-  | { type: "archive" | "restore", id: string }
+  | { type: "archive" | "restore" | "delete", id: string }
   | { type: "sort", ids: string[] }
   | { type: "preferences", sunday: boolean }
 

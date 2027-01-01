@@ -84,7 +84,10 @@ describe("history", () => {
     expect(planAt(a, yesterday).goal).toBe(20)
     expect(planAt(a, today).goal).toBe(40)
     expect(totals([a], [yesterday, today])).toEqual({ value: 55, done: 1, total: 2, percent: 50 })
+    // Today's unmet goal isn't a miss yet. It counts once it's met, and once the day is over.
+    expect(totals([a], [yesterday, today], today)).toEqual({ value: 55, done: 1, total: 1, percent: 100 })
     record(today, 55)
+    expect(totals([first()], [yesterday, today], today)).toEqual({ value: 75, done: 2, total: 2, percent: 100 })
     expect(streaks(first(), today, today)).toEqual({ current: 2, best: 2 })
     record(yesterday, 0)
     expect(streaks(first(), today, today).current).toBe(1)
@@ -126,17 +129,35 @@ describe("history", () => {
     expect(first().name).toBe(walk.name)
     expect(first().entries[today]).toBe(11)
   })
+  test("only an activity with nothing logged can be deleted, and the next one still goes last", () => {
+    run({ ...walk, name: "Mistake", from: yesterday })
+    run({ ...walk, name: "Read", from: yesterday })
+    record(today, 10)
+    const mistake = db.snapshot().activities[1]
+    expect(() => run({ type: "delete", id })).toThrow("Archive it")
+    run({ type: "delete", id: mistake.id })
+    run({ ...walk, name: "Stretch", from: today })
+    run({ type: "sort", ids: db.snapshot().activities.map(a => a.id) })
+    expect(db.snapshot().activities.map(a => a.name)).toEqual(["Long walk", "Read", "Stretch"])
+    expect(() => run({ type: "log", id: mistake.id, day: today, value: 10 })).toThrow("not found")
+    expect(first().entries[today]).toBe(10)
+  })
   test("two additions both count, a replay counts once, and invalid changes roll back", () => {
     const op = crypto.randomUUID()
     const add: Change = { type: "log", id, day: today, by: 10 }
     db.change(op, add, today)
     run(add)
     db.change(op, add, today)
+    // A tap can reach the server and wait days on the device to hear about it.
+    db.db.run("UPDATE receipts SET created = created - 5 * 86400000")
+    run({ ...add, by: -10 })
+    run(add)
+    db.change(op, add, today)
     expect(first().entries[today]).toBe(20)
-    expect(db.settings().revision).toBe(3)
+    expect(db.settings().revision).toBe(5)
     expect(() => run({ ...add, by: 0.1 })).toThrow()
     expect(() => record(today, -1)).toThrow()
-    expect(db.settings().revision).toBe(3)
+    expect(db.settings().revision).toBe(5)
     expect(first().entries[today]).toBe(20)
   })
   test("checkmarks are binary, metadata and amounts are validated", () => {

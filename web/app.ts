@@ -2,7 +2,7 @@ import { startAuthentication, startRegistration } from "@simplewebauthn/browser"
 import { archived, firstDay, icons, localDay, scheduled, shift, startMonth, type Kind, type Data, type Log } from "../src/habits"
 import { $, amount, badge, brand, calendar, esc, icon } from "./pieces"
 import { dayActivities, display, frame, historyPage, pad, pages, settingsPage, todayPage, trendsPage, windowScene, type View } from "./pages"
-import { Failure, Journal, request } from "./sync"
+import { Failure, Journal, request, sendWaiting } from "./sync"
 import * as sheets from "./sheets"
 
 const root = $("#app")
@@ -30,10 +30,7 @@ const opened = () => sheet.open && sheet.firstElementChild
 
 function report(error: unknown) {
   if (error instanceof Failure && error.status === 401) return lock(error.passkey)
-  const text = error instanceof Failure ? error.message :
-    error instanceof DOMException || (error instanceof Error && error.name === "WebAuthnError") ?
-      "Passkey sign-in didn’t finish. Try again or use your owner key." :
-      "Couldn’t reach Daymark. Check your connection and try again."
+  const text = error instanceof Failure ? error.message : "Couldn’t reach Daymark. Check your connection and try again."
   const target = $(".error", sheet.open ? sheet : root)
   if (!target) return message(text)
   target.textContent = text
@@ -67,7 +64,7 @@ function lock(passkey: boolean, keyForm = false) {
 let leaving: Promise<void> | undefined
 async function leave(saved?: Promise<void>) {
   if (!localStorage.getItem("leaving")) return
-  return leaving ??= Promise.resolve(saved).then(() => request("logout", {})).catch(e => {
+  return leaving ??= Promise.resolve(saved).then(sendWaiting).then(() => request("logout", {})).catch(e => {
     if (!(e instanceof Failure) || e.status !== 401) throw e
   }).then(() => localStorage.removeItem("leaving")).finally(() => leaving = undefined)
 }
@@ -82,12 +79,13 @@ async function finishLeaving(saved?: Promise<void>) {
 async function start() {
   try {
     await leave()
+    await sendWaiting()
     const data = await request<Data>("data")
     lastDay = localDay()
     view = { tab: "today", day: lastDay, end: lastDay, range: 30, filter: "" }
     root.innerHTML = frame()
     drawn = ""
-    journal = new Journal(data, { render, lock, offline })
+    journal = new Journal(data, { render, lock, offline, report, unsent: () => message("Offline. This will save when you reconnect.") })
     navigate()
     if (view.tab === "today" && !reducedMotion.matches) react()
   } catch (e) {
@@ -125,7 +123,7 @@ function render(log?: Log, before = 0) {
   if (!journal || dragging) return
   const data = journal.data
   if (lastDay !== data.today) {
-    if (view.day === lastDay || view.day > data.today) view.day = data.today
+    view.day = data.today
     if (view.end === lastDay || view.end > data.today) view.end = data.today
     // A panel opened for today would save to the day that just ended.
     if (opened() && sheet.querySelector(`[data-day="${lastDay}"]:not(.calendar *)`)) {
@@ -172,7 +170,7 @@ function render(log?: Log, before = 0) {
   if (cat.dataset.pose === "happy" && oldPose !== "happy") clip.onfinish = () => { if (cat.isConnected) react() }
   if (reducedMotion.matches) return
   if (!previous?.classList.contains("met") && row.classList.contains("met"))
-    $(".lamp",row).animate([{ scale:.7 },{ scale:1.18 },{ scale:1 }],{ duration:230 })
+    $(".status",row).animate([{ scale:.7 },{ scale:1.18 },{ scale:1 }],{ duration:230 })
   const pot = $(".pot .plant")
   if (pot && pot.dataset.stage !== oldStage)
     pot.animate([{ translate:"0 0" },{ translate:"0 -6%" },{ translate:"0 0" }],{ duration:300, easing:"steps(5)" })
@@ -298,7 +296,9 @@ async function click(button: HTMLElement) {
   if (act === "passkey") {
     await leave()
     const optionsJSON = await request<Parameters<typeof startAuthentication>[0]["optionsJSON"]>("challenge", {})
-    const response = await startAuthentication({ optionsJSON })
+    const response = await startAuthentication({ optionsJSON }).catch(() => {
+      throw new Failure("Passkey sign-in didn’t finish. Try again or use your owner key.", 0)
+    })
     await request("unlock", { response, challenge: optionsJSON.challenge })
     return start()
   }
@@ -329,10 +329,10 @@ async function click(button: HTMLElement) {
       lock(passkey)
       return finishLeaving(saved)
     }
-    case "archive": case "restore": {
+    case "archive": case "restore": case "delete": {
       await journal.change({ type: act, id })
       closeSheet(from)
-      message(act === "archive" ? "Archived. Your history is saved." : "Activity restored.")
+      message({ archive: "Archived. Your history is saved.", restore: "Activity restored.", delete: "Activity deleted." }[act])
       return
     }
     case "new": {
@@ -374,11 +374,11 @@ async function click(button: HTMLElement) {
     case "log": {
       const a = activity(id)
       const edit = by ? { by: Number(by) } : { value: a.entries[day] ? 0 : 1 }
-      const saved = journal.change({ type: "log", id, day, ...edit })
+      journal.tap({ type: "log", id, day, ...edit })
       $("#reader").innerHTML = esc(a.name) + ", " + amount(a, activity(id).entries[day] ?? 0)
       closeSheet()
       bump(id, day)
-      return saved
+      return
     }
     case "close": return closeSheet()
   }
@@ -425,7 +425,7 @@ async function submit(form: HTMLFormElement) {
       const value = Number(field("value"))
       // A number nobody touched isn't an answer, so it can't undo a tap made elsewhere.
       if (value !== Number($<HTMLInputElement>("#entry-total").defaultValue)) {
-        await journal.change({ type: "log", id, day, value })
+        journal.tap({ type: "log", id, day, value })
         bump(id, day)
         $("#reader").textContent = value ? "Entry saved." : "Entry cleared."
       }
@@ -433,7 +433,9 @@ async function submit(form: HTMLFormElement) {
     }
     case "register": {
       const optionsJSON = await request<Parameters<typeof startRegistration>[0]["optionsJSON"]>("enroll", { key: field("key") })
-      const response = await startRegistration({ optionsJSON })
+      const response = await startRegistration({ optionsJSON }).catch(() => {
+        throw new Failure("The passkey wasn’t added. Try again.", 0)
+      })
       await request("register", { challenge: optionsJSON.challenge, response, label: field("label") })
       message("Passkey added.")
       break
@@ -539,16 +541,11 @@ function slide(change: () => void, held?: HTMLElement) {
   }
 }
 const order = () => Array.from(document.querySelectorAll<HTMLElement>(".movable"), k => k.dataset.id!)
-function undo(error: unknown) {
-  drawn = ""
-  render()
-  report(error)
-}
 function sort(ids: string[]) {
   const { activities } = journal!.data
   const all = [...ids, ...activities.filter(archived).map(a => a.id)]
   if (all.join() === activities.map(a => a.id).join()) render()
-  else journal!.change({ type: "sort", ids: all }).catch(undo)
+  else journal!.tap({ type: "sort", ids: all })
 }
 
 // A mouse can drag a key from anywhere. A finger uses the grip, so the page still scrolls.
@@ -641,8 +638,17 @@ window.addEventListener("hashchange", navigate)
 window.addEventListener("online", () => journal?.refresh())
 window.addEventListener("offline", () => offline(true))
 window.addEventListener("storage", e => { if (journal && e.key === "leaving" && e.newValue) lock(e.newValue === "true") })
+let left = 0
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) return journal?.pause()
+  if (document.hidden) {
+    left = Date.now()
+    return journal?.pause()
+  }
+  // After a few minutes away, a tap is meant for today and not for a day looked up earlier.
+  if (journal && !opened() && Date.now() - left > 5 * 60000) {
+    view.day = journal.data.today
+    render()
+  }
   turned()
   void journal?.refresh()
 })

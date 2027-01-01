@@ -58,7 +58,8 @@ small{font:550 14px/1.4 DM,system-ui,sans-serif;letter-spacing:-.18px;color:var(
 .name{font-size:18px;letter-spacing:-.6px;font-weight:710;line-height:1.2;min-width:0;overflow-wrap:anywhere}
 .name small{gap:5px;margin-top:3px}
 .history-streak svg{color:var(--accent)}
-.offline{color:var(--negative);width:100%;padding:12px 0}
+/* In the header, so losing the connection never moves a key. */
+.offline{color:var(--negative);gap:5px;min-height:44px;margin:0 12px 0 auto;font-size:14px;font-weight:680}
 .loading{min-height:50vh;display:grid;place-items:center;animation:appear .4s .25s backwards}
 .gate{width:100%;max-width:400px;margin:auto;text-align:center}
 .gate .brand{margin:6px auto 24px;justify-content:center}

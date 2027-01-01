@@ -15,7 +15,7 @@ writeFileSync("dist/licenses.txt", notices.map(path => readFileSync("node_module
 
 const regular = `gear-six calendar-blank plus minus caret-left caret-right caret-down x
   pencil-simple archive lock-key
-  fingerprint-simple dots-six-vertical wifi-slash`.split(/\s+/)
+  fingerprint-simple dots-six-vertical wifi-slash trash`.split(/\s+/)
 const symbols = []
 for (const [weight, names] of Object.entries({ regular, bold: ["plus", "minus", "check"], fill: ["fire"] })) {
   for (const name of names) {

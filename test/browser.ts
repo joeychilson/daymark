@@ -36,6 +36,19 @@ async function create(p: Page, name: string, kind: string, goal = 1, step = 1) {
   await save(p)
   await closed(p)
 }
+// The corner of a key never covers its name, however long either one is.
+async function clearNames(p: Page) {
+  const covered = await p.evaluate(async () => {
+    await Promise.all([...document.querySelectorAll(".row")].flatMap(row => row.getAnimations({ subtree:true }).map(a => a.finished)))
+    return [...document.querySelectorAll(".row:has(.status)")].filter(row => {
+      const corner = row.querySelector(".status")!.getBoundingClientRect(), text = document.createRange()
+      text.selectNodeContents(row.querySelector(".name")!)
+      // A line's box is a little taller than its letters.
+      return [...text.getClientRects()].some(line => line.right > corner.left && line.top + 3 < corner.bottom)
+    }).map(row => row.querySelector(".name")!.textContent)
+  })
+  assert.deepEqual(covered,[])
+}
 const browser = await chromium.launch({ channel: "chrome" })
 const safari = await webkit.launch()
 const web = await browser.newPage({ viewport:{width:1320,height:930} })
@@ -131,8 +144,26 @@ try {
   await phone.locator(`dialog button[data-day="${previous}"]`).tap()
   await phone.getByText("Nothing scheduled").waitFor()
   assert.equal(await plant(phone).count(),0)
+  assert.equal(await phone.locator("nav [aria-current]").count(),0)
   await phone.locator("[data-tab=today]").tap()
   assert.equal(await stage(phone),bloom)
+  await phone.locator("[data-tab=today][aria-current]").waitFor()
+  // A quick look at another app keeps the day. A longer one comes back to today.
+  for (const [minutes, day] of [[1, shift(today,-1)], [10, today]] as const) {
+    await phone.locator("#previous-day").tap()
+    await phone.evaluate(minutes => {
+      const real = Date.now, hide = (hidden: boolean) => {
+        Object.defineProperty(document, "hidden", { configurable:true, value:hidden })
+        document.dispatchEvent(new Event("visibilitychange"))
+      }
+      Date.now = () => real() - minutes * 60000
+      hide(true)
+      Date.now = real
+      hide(false)
+    }, minutes)
+    await phone.locator(`#previous-day[data-day="${shift(day,-1)}"]`).waitFor()
+    await phone.locator("[data-tab=today]").tap()
+  }
   await phone.emulateMedia({ reducedMotion:"reduce" })
   const shower = phone.getByRole("button",{ name:"Shower",exact:true })
   await shower.tap()
@@ -153,11 +184,44 @@ try {
   await phone.locator(".value").filter({ hasText:"8 / 3" }).waitFor()
   await web.locator('[data-by="-1"]').click()
   await phone.locator(".value").filter({ hasText:"7 / 3" }).waitFor()
+  const walks = () => store.snapshot().activities[1].entries[localDay()]
+  const notice = web.locator(".offline")
   await web.route("**/api/change", route => route.abort(), { times:2 })
   await more(web).click()
-  await web.locator(".value").filter({ hasText:"7 / 3" }).waitFor()
-  assert.equal(store.snapshot().activities[1].entries[localDay()],7)
-  console.log("✓ A lost response won't duplicate a log and a failed save rolls back")
+  await notice.waitFor()
+  await web.locator(".value").filter({ hasText:"8 / 3" }).waitFor()
+  assert.equal(walks(),7)
+  await phone.locator(".value").filter({ hasText:"8 / 3" }).waitFor()
+  await notice.waitFor({ state:"hidden" })
+  // Offline taps show at once, survive closing the app, and count once each, even one whose answer got lost.
+  const place = async () => JSON.stringify(await more(web).boundingBox()), resting = await place()
+  await web.context().setOffline(true)
+  await notice.waitFor()
+  assert.equal(await place(),resting)
+  await more(web).click()
+  await web.locator(".value").filter({ hasText:"9 / 3" }).waitFor()
+  await web.locator("#toast.show").filter({ hasText:"will save when you reconnect" }).waitFor()
+  const kept = await web.evaluate(() => localStorage.getItem("taps")!)
+  assert.equal(JSON.parse(kept).length,1)
+  await web.goto("about:blank")
+  await web.context().setOffline(false)
+  for (let i = 0; i < 2; i++) {
+    await web.goto(origin.href)
+    await web.locator(".value").filter({ hasText:"9 / 3" }).waitFor()
+    assert.equal(walks(),9)
+    assert.equal(await web.evaluate(() => localStorage.getItem("taps")),null)
+    await web.evaluate(taps => localStorage.setItem("taps",taps),kept)
+  }
+  await web.reload()
+  await web.locator(".value").filter({ hasText:"9 / 3" }).waitFor()
+  // The server can still refuse one. That undoes it and says why.
+  await web.route("**/api/change", route => route.fulfill({ status:400, json:{ error:"That amount is out of range." } }), { times:1 })
+  await more(web).click()
+  await web.locator("#toast.show").filter({ hasText:"out of range" }).waitFor()
+  await web.locator(".value").filter({ hasText:"9 / 3" }).waitFor()
+  for (let i = 0; i < 2; i++) await web.locator('[data-by="-1"]').click()
+  await phone.locator(".value").filter({ hasText:"7 / 3" }).waitFor()
+  console.log("✓ A tap with no answer is kept, sent again and counted once, and a refused one is undone")
 
   await web.locator(".value").first().click()
   await web.locator("#entry-total").fill("5")
@@ -168,6 +232,11 @@ try {
   await phone.locator(".value").filter({ hasText:"5 / 3" }).waitFor()
   await web.locator(".value").first().click()
   await web.locator("#entry-total").fill("7")
+  await save(web)
+  await closed(web)
+  await web.locator(".value").first().click()
+  await web.locator("dialog [data-act=edit]").click()
+  await web.locator("input[name=goal]").fill("4")
   let arrive = () => {}
   await web.route("**/api/change", async route => {
     await new Promise<void>(done => { arrive = done })
@@ -178,10 +247,15 @@ try {
   await action(web,"new")
   await web.locator("#name").fill("Half typed")
   arrive()
-  await phone.locator(".value").filter({ hasText:"7 / 3" }).waitFor()
+  await phone.locator(".value").filter({ hasText:"7 / 4" }).waitFor()
   await web.waitForTimeout(300)
   assert.equal(await web.locator("dialog[open] #name").inputValue(), "Half typed")
   await action(web,"close")
+  await closed(web)
+  await web.locator(".value").first().click()
+  await web.locator("dialog [data-act=edit]").click()
+  await web.locator("input[name=goal]").fill("3")
+  await save(web)
   await closed(web)
   console.log("✓ The last save wins and a slow save leaves a newer panel alone")
 
@@ -215,7 +289,7 @@ try {
   await web.locator("dialog [data-act=log]").click()
   await closed(web)
   await web.locator("[data-tab=today]").click()
-  await phone.getByText("2-day streak").waitFor()
+  await phone.locator(".status").filter({ hasText:/^2$/ }).waitFor()
   await phone.getByText("History",{exact:true}).tap()
   await phone.locator(".week-garden button").last().tap()
   await phone.locator(".pads").waitFor()
@@ -228,7 +302,7 @@ try {
   await phone.getByText("Latest week").tap()
   await phone.locator(".cell").nth(5).tap()
   assert.equal(await phone.locator("dialog[open]").count(),0)
-  await web.getByText("1-day streak").first().waitFor()
+  await web.locator(".status").filter({ hasText:/^1$/ }).first().waitFor()
   await web.locator(".value").last().click()
   await web.locator("dialog [data-act=edit]").click()
   await web.locator("input[name=goal]").fill("35")
@@ -272,7 +346,16 @@ try {
   await web.locator(".movable").nth(2).waitFor()
   await action(web,"settings")
   await web.locator(".value").filter({ hasText:"7 / 3" }).waitFor()
-  console.log("✓ Reordering, archive and restore preserve logs")
+  // With nothing logged there's no history to keep, so it can go for good.
+  await create(web,"Mistake","check")
+  const rows = (p: Page) => p.locator(".row").count(), mistake = phone.locator(".row").filter({ hasText:"Mistake" })
+  await mistake.waitFor()
+  await web.locator(".row").filter({ hasText:"Mistake" }).locator(".habit").click()
+  await action(web,"delete")
+  await closed(web)
+  await mistake.waitFor({ state:"detached" })
+  assert.deepEqual([await rows(web),await rows(phone)],[3,3])
+  console.log("✓ Reordering, archive and restore preserve logs, and a mistake can be deleted")
 
   await web.locator(".new").press("Enter")
   await web.locator("#name:focus").waitFor()
@@ -362,7 +445,9 @@ try {
     await phone.touchscreen.tap(key.x + key.width/2, key.y + key.height/2)
     await phone.locator(".value").last().filter({hasText: size.width === 390 ? "1 / 2" : "2 / 2"}).waitFor()
     assert.equal(await phone.evaluate(() => scrollY),bottom)
+    await clearNames(phone)
   }
+  await clearNames(web)
   await phone.locator(".row.large").scrollIntoViewIfNeeded()
   assert(await phone.evaluate(() => document.body.scrollWidth <= innerWidth))
   await phone.locator(".row.large .value").tap()

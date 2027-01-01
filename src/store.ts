@@ -83,9 +83,10 @@ export class Store {
       // A device's day has to be the date somewhere on Earth right now.
       const [earliest, latest] = [-12, 14].map(hours => iso(new Date(now + hours * 3600000)))
       requireThat(validDay(today) && today >= earliest && today <= latest, "Check the date on this device.")
-      this.db.query("DELETE FROM receipts WHERE created < ?").run(now - 86400000)
       if (!this.db.query("INSERT OR IGNORE INTO receipts VALUES (?, ?)").run(op, now).changes)
         return { revision }
+      // A tap can wait on a device for days before it's sent again.
+      this.db.query("DELETE FROM receipts WHERE created < ?").run(now - 30 * 86400000)
       const amount = this.apply(c, today)
       this.db.run("UPDATE settings SET revision = revision + 1")
       return { revision: revision + 1, amount }
@@ -136,12 +137,17 @@ export class Store {
       const next = { ...plan, from: today, days: removing ? [] : plan.days }
       const plans = removing ? [...a.plans, next] : updatePlan(a.plans, next)
       this.save({ ...a, plans })
+    } else if (c.type === "delete") {
+      const a = this.activity(c.id)
+      requireThat(!this.db.query("SELECT 1 FROM entries WHERE id = ? LIMIT 1").get(a.id),
+        "This activity has entries. Archive it to keep them.")
+      this.db.query("DELETE FROM activities WHERE id = ?").run(a.id)
     } else throw new Problem("Unknown change.")
   }
 
   private save(record: StoredActivity) {
     this.db.query(`
-      INSERT INTO activities VALUES (?, (SELECT COUNT(*) FROM activities), ?)
+      INSERT INTO activities VALUES (?, (SELECT COALESCE(MAX(position) + 1, 0) FROM activities), ?)
       ON CONFLICT(id) DO UPDATE SET details = excluded.details
     `).run(record.id, JSON.stringify(record))
   }

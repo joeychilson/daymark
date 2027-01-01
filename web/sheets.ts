@@ -33,11 +33,17 @@ const suggestions: Record<string, string> = {
   dog: "dog", coffee: "coffee", teeth: "tooth", bed: "bed", sleep: "moon-stars", cook: "fork-knife",
   pill: "pill", vitamin: "pill", clean: "broom", study: "brain", paint: "paint-brush", music: "music-notes",
   brush: "tooth", floss: "tooth", piano: "music-notes", guitar: "music-notes", draw: "paint-brush", plant: "plant",
-  phone: "phone", call: "phone", save: "money", budget: "money", cod: "code", program: "code", hike: "mountains",
+  phone: "phone", call: "phone", save: "money", budget: "money", code: "code", coding: "code", program: "code", hike: "mountains",
   basket: "basketball", veggie: "carrot", vegetable: "carrot", lunch: "fork-knife", dinner: "fork-knife",
+  exercis: "barbell", "work out": "barbell", lift: "barbell", push: "barbell", pull: "barbell", squat: "barbell", plank: "barbell",
+  jog: "person-simple-run", step: "sneaker-move", climb: "mountains", bath: "shower", garden: "plant", diary: "notebook",
+  meds: "pill", medic: "pill", supplement: "pill", laundry: "broom", dishes: "broom", tidy: "broom", vacuum: "broom", chore: "broom",
+  breakfast: "fork-knife", eat: "fork-knife", meal: "fork-knife", fruit: "carrot", salad: "carrot", learn: "brain", language: "brain",
+  gratitude: "heart", pray: "heart", therapy: "heart", screen: "phone", invest: "money", danc: "music-notes",
 }
 export function suggestIcon(name: string) {
   if (/\bwater\b.*\bplants?\b/i.test(name)) return "plant"
+  if (/\bwalk\b.*\b(dog|puppy)/i.test(name)) return "dog"
   const hit = name.toLowerCase().match(new RegExp("\\b(" + Object.keys(suggestions).join("|") + ")"))
   return hit ? suggestions[hit[1]] : "sun"
 }
@@ -59,6 +65,7 @@ export function editor(data: Data, start: string, activity?: Activity, starter?:
   }
   const plan = activity && activePlan(activity)
   const forever = activity && !!Object.keys(activity.entries).length
+  const [end, sign, label] = forever ? ["archive", "archive", "Archive"] : ["delete", "trash", "Delete"]
   const days = plan?.days ?? week
   const order = data.sunday ? [0, ...week.slice(0,6)] : week
   return panel(activity ? "Edit activity" : "New activity", `
@@ -85,7 +92,7 @@ export function editor(data: Data, start: string, activity?: Activity, starter?:
       ${!activity ? `<label>Start date<input name="from" type="date" value="${start}" min="${firstDay}" max="${data.today}" required></label>` : "<p class='hint'>Goal and schedule changes apply from today.</p>"}
       ${submit(activity ? "Save changes" : "Add activity")}
     </form>
-    ${activity ? `<button class="text-action archive" data-act="archive" data-id="${activity.id}">${icon("archive",18)} Archive activity</button>` : ""}`)
+    ${activity ? `<button class="text-action archive" data-act="${end}" data-id="${activity.id}">${icon(sign,18)} ${label} activity</button>` : ""}`)
 }
 
 export function entry(a: Activity, day: string, today: string) {

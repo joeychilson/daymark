@@ -15,12 +15,12 @@ export const starters: { name: string, icon: string, color: string, kind: Kind, 
 ]
 
 export function frame() {
-  return `<header class="top"><a class="brand" href="#today">${brand}</a>${round("settings","gear-six","Settings","",21)}</header>
-    <button class="offline" data-act="retry" hidden>${icon("wifi-slash")} Connection lost. Tap to reconnect.</button>
+  return `<header class="top"><a class="brand" href="#today">${brand}</a>
+    <button class="offline" data-act="retry" title="Try to reconnect" hidden>${icon("wifi-slash",18)}Offline</button>${round("settings","gear-six","Settings","",21)}</header>
     <main></main>`
 }
 
-function keyboard(tab: View["tab"]) {
+function keyboard(tab?: View["tab"]) {
   return `<nav aria-label="Main">${Object.entries(pages).map(([id,title]) =>
     `<a href="#${id}" data-tab="${id}" ${tab === id ? 'aria-current="page"' : ""}>${title}</a>`).join("")}
     <button id="new-activity" class="new" data-act="new" aria-label="New activity" title="New activity">${icon("plus-bold",22)}</button>
@@ -59,14 +59,17 @@ export function pad(a: Activity, day: string, today: string) {
   const log = check ? `aria-label="${name}" aria-pressed="${!!value}"` :
     `data-by="${a.step}" aria-label="Add ${increment} to ${name}" ${value + a.step > 999999 ? "disabled" : ""}`
   const { current } = streaks(a,day,today)
-  const streak = !scheduled(a, day) ? "Extra" : current ? current+"-day streak" : ""
+  const extra = !scheduled(a, day), streak = extra ? "Extra" : current ? current+"-day streak" : ""
+  // The corner says how the day stands. Its flame is out until today's goal is met.
+  const run = extra ? "<b>Extra</b>" : current ? icon("fire-fill",13) + `<b>${current}</b>` : ""
+  const status = run || done ? `<span class="status">${run}${done ? icon("check-bold",12) : ""}</span>` : ""
   const count = level(value, goal) + `<span>${value.toLocaleString("en-US")} / ${goal.toLocaleString("en-US")}</span> ${unit(a)}`
   const large = a.name.length > 18 || (!check && (a.step > 99 || a.unit.length > 9 || goal > 999))
   return `<div class="pad row ${a.color}${done ? " met" : ""}${large ? " large" : ""}${check ? " toggle" : ""}" data-row="${a.id}">
-    <button id="log-${a.id}" class="control ${check ? "check" : "plus"}" data-act="log" ${props} ${log}>
-      ${badge(a)}<span class="name">${name}</span>${done ? `<i class="lamp">${icon("check-bold",13)}</i>` : ""}
+    <button id="log-${a.id}" class="control ${check ? "check" : "plus"}" data-act="log" ${props} ${log} ${streak ? `title="${streak}"` : ""}>
+      ${badge(a)}<span class="name">${name}</span>${status}
     </button>
-    ${check ? `<span class="cue" aria-hidden="true">${streak || "Mark done"}</span>` :
+    ${check ? `<span class="cue" aria-hidden="true">${level(value, goal)}<span>${done ? "Done" : "Mark done"}</span></span>` :
       `<button id="minus-${a.id}" class="minus step" data-act="log" ${props} data-by="-${a.step}" aria-label="Subtract ${increment} from ${name}" title="−${increment}" ${value ? "" : "disabled"}>${icon("minus-bold",16)}</button>
       <span class="increment step" aria-hidden="true">+${a.step}</span>`}
     <button id="value-${a.id}" class="habit ${check ? "step" : "value"}" data-act="${check && !archived(a) ? "edit" : "entry"}" ${props}
@@ -98,7 +101,7 @@ export function todayPage(data: Data, {day}: View) {
   const { today, activities } = data
   const { list, extra } = dayActivities(data, day)
   return `<div class="deck day-head"><h1 class="sr">${day === today ? "Today" : when(day,"full")}</h1>
-    ${windowScene(data,day)}${keyboard("today")}</div>
+    ${windowScene(data,day)}${keyboard(day === today ? "today" : undefined)}</div>
     <section class="log" aria-label="Activities for ${when(day)}">
       ${!activities.length && day === today ? start() : !list.length ? empty("Nothing scheduled", "Rest days keep your streaks.", !!activities.length) :
         `<div class="pads">${list.map(a => pad(a,day,today)).join("")}</div>`}
@@ -160,22 +163,24 @@ export function historyPage(data: Data, v: View) {
 }
 
 // Keep the most recent week whole, and group the year by calendar month.
-function barChart(activities: Activity[], days: string[], current?: Activity) {
+function barChart(activities: Activity[], days: string[], today: string, current?: Activity) {
   const numeric = current && current.kind !== "check"
   const month = days.length === 365, weekly = days.length === 90
   const groups = Object.values(Object.groupBy(days, (day,i) =>
     month ? day.slice(0,7) : weekly ? "w" + Math.floor((days.length - 1 - i) / 7) : day))
   const bars = groups.map(group => {
-    const { value, done, total, percent } = totals(activities, group!)
+    // A bar for today alone shows how far along it is.
+    const { value, done, total, percent } = totals(activities, group!, group!.length > 1 ? today : undefined)
     const first = group![0], day = group!.at(-1)!
     const label = (first !== day ? when(first,"mini") + " – " : "") + when(day,"mini")
     const caption = month ? when(day,"mini").split(" ")[0] : days.length === 7 ? when(day,"dow") : when(day,"mini")
     const text = numeric ? amount(current, value) : total ? done + " of " + total : "No goals"
-    return { height: numeric ? value : percent ?? 0, caption, detail: label + " · " + text }
+    const goal = numeric ? group!.reduce((sum, d) => sum + (scheduled(current, d) ? planAt(current, d).goal : 0), 0) : 100
+    return { height: numeric ? value : percent ?? 0, goal, caption, detail: label + " · " + text }
   })
-  // Whole segments only. A bar reaches the top when it matches the peak, never by rounding.
+  // Whole segments only. A bar reaches the top when it matches the goal or the best there, never by rounding.
   const lit = (n: number) => n && Math.max(1, Math.floor(n / peak * 14)) * 4
-  const peak = numeric ? Math.max(1, ...bars.map(b => b.height)) : 100
+  const peak = Math.max(1, ...bars.flatMap(b => [b.height, b.goal]))
   const label = numeric ? (current.kind === "minutes" ? "Minutes" : "Count") : "Goals met"
   const latest = bars.at(-1)!.detail
   return `<figure>
@@ -208,7 +213,7 @@ export function trendsPage({ today, activities }: Data, v: View) {
   const current = activities.find(a => a.id === v.filter)
   const list = current ? [current] : activities
   const days = span(shift(today, 1-v.range), v.range)
-  const result = totals(list, days)
+  const result = totals(list, days, today)
   const prev = totals(list, span(shift(days[0], -v.range), v.range))
   const delta = prev.percent === null || result.percent === null ? null : result.percent - prev.percent
   const ranges = `<div class="segment ranges" role="group" aria-label="Date range">
@@ -219,12 +224,12 @@ export function trendsPage({ today, activities }: Data, v: View) {
       <option value="">All activities</option>${activities.map(a => `<option value="${a.id}" ${current === a ? "selected" : ""}>${esc(a.name)}</option>`).join("")}
       </select>${icon("caret-down",16)}</label>
       <span class="period">${when(days[0],"mini")} – ${when(today, "mini")}</span></div>
-    ${barChart(list, days, current)}
+    ${barChart(list, days, today, current)}
   </div></div>${keyboard("trends")}</div><div class="desk">${ranges}`
   if (!activities.length) return head + empty("Your progress over time", "Add an activity to start tracking your streaks and goals.") + "</div>"
   const overview = `<section class="overview">
     <div class="summary"><strong>${result.percent === null ? "–" : result.percent + "%"}</strong>
-      <div>${result.total ? result.done + " of " + result.total + " goals met" : "No goals scheduled"}
+      <div>${result.total ? result.done + " of " + result.total + " goals met" : list.some(a => scheduled(a, today)) ? "Today counts once you meet a goal" : "No goals scheduled"}
         ${delta !== null ? `<small>${delta ? (delta > 0 ? "+" : "−") + Math.abs(delta) + (Math.abs(delta) === 1 ? " point" : " points") : "No change"} vs. previous ${v.range} days</small>` : ""}
       </div>
     </div>
@@ -235,10 +240,10 @@ export function trendsPage({ today, activities }: Data, v: View) {
       <div class="trend-row trend-head"><div>Activity</div><div>Goals met</div><div>Streak</div><div>Best</div></div>
       ${inPeriod(activities, days).map(a => {
         const { current: run, best } = streaks(a, today, today)
-        const { done, total, percent } = totals([a], days)
+        const { done, total, percent } = totals([a], days, today)
         return `<button class="trend-row ${a.color}" data-act="detail" data-id="${a.id}">
           <span class="habit">${badge(a)}<span class="name">${esc(a.name)}</span></span>
-          <span class="goal-stat"><span class="meter"><svg width="${percent ?? 0}%" height="100%"></svg></span>${done} / ${total}</span>
+          <span class="goal-stat"><span class="meter"><svg width="${percent ?? 0}%" height="100%"></svg></span>${total ? done + " / " + total : "–"}</span>
           <span>${run}</span><span>${best}</span>${icon("caret-right",16)}</button>`
       }).join("")}
     </section></div>`
