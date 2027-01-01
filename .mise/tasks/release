@@ -14,7 +14,8 @@ gh auth status >/dev/null 2>&1 || fail "GitHub CLI isn't signed in (gh auth logi
 railway whoami >/dev/null 2>&1 || fail "Railway CLI isn't signed in (railway login)"
 gh release view "v$version" >/dev/null 2>&1 && fail "v$version is already out: raise the version in package.json"
 
-mise run verify
+# Both check the same build, and either one failing stops here, before anything is pushed.
+mise run verify ::: browser
 
 echo "Building the container on GitHub..."
 git push origin main
